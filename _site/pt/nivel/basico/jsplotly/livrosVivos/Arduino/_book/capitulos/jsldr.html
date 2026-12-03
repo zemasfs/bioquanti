@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.22">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>4&nbsp; JSLDR: leitura analógica LDR (sensor de luz) – Arduino e JSPlotly</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../capitulos/jsdist.html" rel="next">
+<link href="../capitulos/jsblink.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7b4406b7675125bc2ba204020e191172.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-a6de7af39d0256c7bcc1e0790152b0fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../capitulos/jsldr.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Arduino e JSPlotly</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Apresentação</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../preparacao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Preparação: Arduino, JSPlotly e segurança</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsblink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsldr.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsdist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsmotion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">JSMotion: aceleração e inclinação com MPU6050</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsservo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jspulse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jslume.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsbalance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jscond.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsturb.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsvolt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsamp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsplink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../apendice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+        
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+CONTEXTO <img src="../figuras/icons/tronco_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>No JSBlink, o Arduino comandava um LED e enviava ao computador os estados digitais <code>0</code> e <code>1</code>. Agora, faremos algo diferente: o Arduino lerá um sinal produzido por um sensor.</p>
+<p>Um LDR (<em>light-dependent resistor</em>) altera sua resistência elétrica conforme a luz incidente. Podemos perceber essa resposta sem instrumentos sofisticados: basta aproximar e afastar a mão do sensor, produzindo diferentes níveis de sombra. O Arduino converterá a tensão do circuito em um número, e o JSPlotly poderá exibir um mostrador numérico e um gráfico em tempo real.</p>
+<p>A proposta é simples: observar a relação entre um movimento físico, a iluminação do sensor e a leitura apresentada na tela.</p>
+<p><strong>Depois de explorar, você consegue:</strong></p>
+<ul>
+<li>identificar o LDR como sensor resistivo sensível à iluminação;</li>
+<li>montar um <em>divisor de tensão</em> e reconhecer a função do resistor fixo;</li>
+<li>distinguir uma entrada analógica de estados digitais (JSBlink);</li>
+<li>interpretar a leitura numérica de um <strong>conversor analógico-digital (ADC)</strong>;</li>
+<li>relacionar a aproximação e o afastamento da mão à mudança do sinal no gráfico;</li>
+<li>distinguir etapas experimentais de observação, previsão e interpretação visual;</li>
+<li>discutir conceitos de sensor, sinal analógico, leitura ADC e variação temporal.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+FUNDAMENTOS <img src="../figuras/icons/ramo_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="luz-resistência-e-tensão" class="level2" data-number="4.1">
+<h2 data-number="4.1" class="anchored" data-anchor-id="luz-resistência-e-tensão"><span class="header-section-number">4.1</span> Luz, resistência e tensão</h2>
+<p>O LDR apresenta, em geral, <em>resistência menor sob maior iluminação</em> e resistência maior quando recebe menos luz. Como o Arduino lê tensão, e não resistência diretamente, utilizaremos um <em>divisor de tensão</em>, formado pelo LDR e por um resistor fixo de 10 kΩ.</p>
+<p>Na ligação proposta, o LDR fica entre <code>5V</code> e o ponto de leitura <code>A0</code>, enquanto o resistor de 10 kΩ fica entre <code>A0</code> e <code>GND</code>:</p>
+<p><span class="math display">\[
+V_{A0}=V_{CC}\frac{R_{fixo}}{R_{LDR}+R_{fixo}}.
+\]</span></p>
+<p>Portanto, <em>mais iluminação tende a elevar a tensão lida em <code>A0</code></em>; quando a mão faz sombra sobre o LDR, a tensão tende a diminuir. A intensidade dessa mudança depende do sensor e da iluminação ambiente.</p>
+</section>
+<section id="do-sinal-analógico-ao-número" class="level2" data-number="4.2">
+<h2 data-number="4.2" class="anchored" data-anchor-id="do-sinal-analógico-ao-número"><span class="header-section-number">4.2</span> Do sinal analógico ao número</h2>
+<p>No Arduino Nano clássico e no Uno R3, <code>analogRead(A0)</code> converte a tensão de entrada em um número inteiro entre <em>0 e 1023</em>, usando um ADC de 10 bits. Isso ocorre porque, como 10 bits, estamos representando *$<span class="math inline">\(2^{10}\)</span> estados, ou seja, 1024 estados distintos.</p>
+<p>Com a referência padrão vinculada à alimentação, o extremo superior da escala corresponde aproximadamente à tensão de referência da placa.</p>
+<p>Neste primeiro contato, utilizaremos <em>a contagem bruta do ADC</em>, sem conversão para unidades de luminosidade, como <em>“lux”</em>. É importante não confundir esse número com uma medida calibrada de iluminância, já que ele apenas representa a tensão observada pelo Arduino.</p>
+<p>Em contraste com o JSBlink, que transmitia dois estados comandados (<code>0</code> e <code>1</code>), o <em>JSLDR</em> transmitirá até 1024 valores possíveis, conforme a condição de iluminação.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+MONTAGEM <img src="../figuras/icons/folha_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="materiais" class="level2" data-number="4.3">
+<h2 data-number="4.3" class="anchored" data-anchor-id="materiais"><span class="header-section-number">4.3</span> Materiais</h2>
+<ul>
+<li>Arduino Nano clássico ou Uno R3, com lógica de 5 V;</li>
+<li>um LDR;</li>
+<li>um resistor de 10 kΩ;</li>
+<li>protoboard e fios de conexão;</li>
+<li>cabo USB de dados e computador com Arduino IDE;</li>
+<li>navegador com suporte a Web Serial.</li>
+<li><h2 id="ligações-elétricas" data-number="4.4" class="anchored"><span class="header-section-number">4.4</span> Ligações elétricas</h2></li>
+</ul>
+<p>Monte o LDR e o resistor fixo em série, ligando o ponto entre ambos à entrada analógica <code>A0</code>:</p>
+<pre class="text"><code>5V (Arduino) ── LDR ──┬── A0 (Arduino)
+                       │
+                     10 kΩ
+                       │
+GND (Arduino) ─────────┘</code></pre>
+<p><em>Atenção:</em> confira as conexões com a placa desconectada. A ligação descrita usa a alimentação de 5 V do Nano clássico/Uno R3 e não deve ser copiada sem adaptação para placas de 3,3 V.</p>
+<div id="fig-ldr" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-ldr-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/circuito/jsldr_circ.png" class="img-fluid figure-img" style="width:60.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-ldr-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.1: Montagem em matriz de contatos (protoboard) com Arduino Nano, LDR, resistor de 10 kΩ e entrada A0. Imagem gerada com auxílio de IA.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sketch" class="level2" data-number="4.5">
+<h2 data-number="4.5" class="anchored" data-anchor-id="sketch"><span class="header-section-number">4.5</span> Sketch</h2>
+<p>O código lê a entrada <code>A0</code> aproximadamente a cada 200 ms e transmite <em>um número por linha</em> pela porta serial, a 115200 baud.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>jsldr.ino</strong></pre>
+</div>
+<div class="sourceCode" id="cb2" data-filename="jsldr.ino"><pre class="sourceCode cpp code-with-copy"><code class="sourceCode cpp"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">int</span> pinoLDR <span class="op">=</span> A0<span class="op">;</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setup<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>begin<span class="op">(</span><span class="dv">115200</span><span class="op">);</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">int</span> leitura <span class="op">=</span> analogRead<span class="op">(</span>pinoLDR<span class="op">);</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>print<span class="op">(</span><span class="st">"LDR:"</span><span class="op">);</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span>leitura<span class="op">);</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  delay<span class="op">(</span><span class="dv">200</span><span class="op">);</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>O intervalo nominal é de 200 ms (aproximadamente 1/0,2 ou <em>5 leituras por segundo</em>). A comunicação e o processamento podem produzir pequenas diferenças no intervalo observado no computador.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-warning no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+EXPERIMENTO <img src="../figuras/icons/flor_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="procedimento" class="level2" data-number="4.6">
+<h2 data-number="4.6" class="anchored" data-anchor-id="procedimento"><span class="header-section-number">4.6</span> Procedimento</h2>
+<ol type="1">
+<li>Monte o circuito conforme o esquema, confira o resistor de 10 kΩ e conecte o Arduino via USB.</li>
+<li>Grave o sketch <code>jsldr.ino</code> na placa usando a Arduino IDE.</li>
+<li>Abra o <em>Serial Monitor</em> a <em>115200 baud</em>. Observe a sucessão de números, sem precisar convertê-los em tensão.</li>
+<li>Aproxime lentamente a mão do LDR, fazendo sombra, sem tocar nos terminais ou nos fios. Observe como a leitura muda.</li>
+<li>Afaste a mão para restabelecer a iluminação. Repita o movimento algumas vezes, procurando perceber a rapidez e o sentido da resposta.</li>
+<li>Feche o <em>Serial Monitor</em> antes de conectar a porta pelo navegador.</li>
+</ol>
+<div id="fig-JSLDR" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-JSLDR-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/foto/jsldr.jpeg" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-JSLDR-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.2: Montagem do experimento de LDR em protoboard usando um Arduino Nano.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="jsplotly-número-e-gráfico" class="level2" data-number="4.7">
+<h2 data-number="4.7" class="anchored" data-anchor-id="jsplotly-número-e-gráfico"><span class="header-section-number">4.7</span> JSPlotly: número e gráfico</h2>
+<p>Abra o <a href="../apps/JSPlotly2q_padrao.html">JSPlotly padrão</a>, carregue o <em>script</em> <a href="../apps/JSLDR.js">JSLDR</a>, rode o script em <em>“add”</em> do aplicativo e conecte a porta. O ecrã deverá apresentar:</p>
+<ol type="1">
+<li>números inteiros transmitidos pelo Arduino a 1152600 baud;</li>
+<li>leitura atual em algarismos grandes (contagem do ADC, de 0 a 1023);</li>
+<li>gráfico temporal da leitura bruta (ADC), acrescentando um ponto a cada valor recebido.</li>
+</ol>
+<div id="fig-JSLDR" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-JSLDR-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/result/JSLDR.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-JSLDR-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.3: Leitura em tempo real do sensor LDR. A aproximação das mãos reduz a luz incidente e diminui a leitura ADC.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="interpretação" class="level2" data-number="4.8">
+<h2 data-number="4.8" class="anchored" data-anchor-id="interpretação"><span class="header-section-number">4.8</span> Interpretação</h2>
+<p>Observe os números e a curva enquanto aproxima e afasta a mão. Com o divisor montado como indicado, <em>a sombra tende a reduzir a leitura</em>, enquanto a volta da iluminação tende a elevá-la. Note que o gráfico acompanha os movimentos, mas pode apresentar oscilações mesmo quando a mão está parada.</p>
+<p>Essas variações podem ser interpretadas por mudanças na iluminação ambiente próxima ao sensor, a geometria da sombra e as características do LDR que podem influenciar na leitura, acompanhando a resposta elétrica do circuito à iluminação, sem contudo quantificá-la.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+SUGESTÃO <img src="../figuras/icons/fruto_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><em>Aproximação gradual:</em> mova a mão lentamente em direção ao LDR. A leitura muda continuamente ou em saltos perceptíveis?</li>
+<li><em>Sombra parcial:</em> cubra apenas parte do sensor e compare o número exibido com a leitura sob sombra mais intensa.</li>
+<li><em>Retorno:</em> retire a mão rapidamente e observe como o gráfico registra a recuperação da iluminação.</li>
+<li><em>Previsão:</em> antes de cada movimento, tente prever se a curva subirá ou descerá. Explique sua previsão usando o divisor de tensão.</li>
+<li><em>Mais luz:</em> utilize uma lanterna, mesmo de celular, aproximando-a e distanciando-a levemente do sensor.</li>
+</ol>
+<p>Observe que essas explorações exigem apenas <em>observação, previsão e interpretação visual</em>.</p>
+<!---Em capítulos posteriores, avançaremos em frequência de amostragem, filtragem, estatística e calibração.--->
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+APROFUNDANDO… <img src="../figuras/icons/semente_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<section id="o-papel-do-resistor-de-10-kω" class="level2 callout-body-container callout-body" data-number="4.9">
+<h2 data-number="4.9" class="anchored" data-anchor-id="o-papel-do-resistor-de-10-kω"><span class="header-section-number">4.9</span> O papel do resistor de 10 kΩ</h2>
+<p>Considerando que o LDR é um fotorresistor, ou seja, já é um resistor por definição, por que então adicionar outro resistor ao circuito ? Mais do que simplesmente limitar a corrente ou proteger o componente LDR sua presença permite transformar a variação da resistência do LDR em uma tensão mensurável. Essa tensão é obtida pela montagem do circuito como um <em>divisor de tensão</em> (ou divisor resistivo).</p>
+<section id="divisor-de-tensão" class="level3" data-number="4.9.1">
+<h3 data-number="4.9.1" class="anchored" data-anchor-id="divisor-de-tensão"><span class="header-section-number">4.9.1</span> Divisor de tensão</h3>
+<p>Um <em>divisor de tensão</em> é um circuito que divide a tensão ! Obviedades à parte, trata-se de um circuito que permite obter, a partir de uma tensão de alimentação, uma tensão menor cujo valor depende das resistências conectadas em série. Essa ideia é especialmente útil para sensores resistivos: quando a resistência do sensor varia, a tensão disponível para medição também varia.</p>
+<p>Pela <em>Lei de Ohm</em>, a corrente elétrica que percorre um resistor é dada por:</p>
+<p><span id="eq-ohm"><span class="math display">\[
+I=\frac{V}{R}
+\tag{4.1}\]</span></span></p>
+<p>Como o LDR e o resistor fixo estão <em>em série</em>, a mesma corrente percorre os dois componentes (desconsiderando a corrente muito pequena que entra no pino A0). Por um tratamento algébrico simples, a resistência total é obtida pela soma das duas:</p>
+<p><span id="eq-curr"><span class="math display">\[
+I=\frac{V_{\mathrm{alim}}}{R_{\mathrm{LDR}}+R_{\mathrm{fixo}}}
+\tag{4.2}\]</span></span></p>
+<p>A entrada A0 mede a tensão <em>sobre o resistor fixo</em>, que fica entre A0 e GND. Aplicando novamente a Lei de Ohm, <span class="math inline">\(V_{A0}=I\,R_{\mathrm{fixo}}\)</span>, a tensão em A0 pode ser obtida por:</p>
+<p><span id="eq-A0"><span class="math display">\[
+V_{A0}=V_{\mathrm{alim}}\,\frac{R_{\mathrm{fixo}}}{R_{\mathrm{LDR}}+R_{\mathrm{fixo}}}
+\tag{4.3}\]</span></span></p>
+<p>Como para o circuito, <span class="math inline">\(V_{\mathrm{alim}}\approx5\ \mathrm{V}\)</span> e <span class="math inline">\(R_{\mathrm{fixo}}=10\ \mathrm{k\Omega}\)</span>, a tensão em A0 será:</p>
+<p><span id="eq-A0fim"><span class="math display">\[
+V_{A0}\approx5\,\frac{10\,000}{R_{\mathrm{LDR}}+10\,000}
+\tag{4.4}\]</span></span></p>
+<p>Voltando à montagem desse capítulo, a entrada A0 do Arduino possui impedância elevada. Isso significa que, idealmente, quase nenhuma corrente entra por ela. Assim, se ligarmos o LDR diretamente entre 5 V e A0, praticamente não haverá corrente atravessando o LDR, nem queda de tensão significativa sobre ele. Consequentemente, A0 ficará próximo de 5 V, independentemente de o LDR apresentar 1 kΩ, 10 kΩ ou 100 kΩ. Ou seja: o Arduino continuará lendo algo próximo de 1023!</p>
+<p>Sem o resistor de 10 kΩ, o LDR teria sua resistência variando com a iluminação, embora praticamente nenhuma informação útil chegaria ao A0 na montagem proposta. Para testar isso, basta realizar a montagem que segue.</p>
+<p>Veja, portanto, que um componente resistivo pode servir para limitar corrente, dividir tensão ou, em associação com um sensor, converter uma propriedade física em um sinal elétrico mensurável.</p>
+</section>
+</section>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled" title="Uso do multímetro">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Uso do multímetro
+</div>
+</div>
+<section id="e-se-retirarmos-o-resistor-de-10-kω" class="level4 unnumbered callout-body-container callout-body">
+<h4 class="unnumbered anchored" data-anchor-id="e-se-retirarmos-o-resistor-de-10-kω">E se retirarmos o resistor de 10 kΩ ?</h4>
+<p>Para se validar o papel do resistor de 10 kΩ do circuito, experimente:</p>
+<ol type="1">
+<li>Retire o resistor do circuito;</li>
+<li>Coloque a ponta de prova vermelha do multímetro no pino A0 (ou num jumper retorcido para apoio, na mesma fileira);</li>
+<li>Colque a ponta de prova preta no GDS (ou jumper);</li>
+<li>Meça a tensão.</li>
+</ol>
+<div id="fig-jsldr_mult" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsldr_mult-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/foto/jsldr_mult.jpeg" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsldr_mult-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.4: Medida de tensão do circuito na ausência do resistor de 10 kΩ (ao lado). Observe que não há queda de tensão no LDR, pois a alta impedância em A0 impede a variação de corrente no componente no circuito aberto.
+</figcaption>
+</figure>
+</div>
+<p>Observe pela <a href="#fig-jsldr_mult" class="quarto-xref">Figura&nbsp;<span>4.4</span></a> que, mesmo que o LDR como componente continue variando sua resistência com a iluminação, essa variação não produz uma alteração apreciável da tensão medida no circuito (~5V). Isso ocorre porque quase não existe queda de tensão no LDR, e o A0 permanece próximo de 5 V. Como a entrada A0 possui impedância elevada nesse circuito aberto, praticamente não circula corrente através do LDR.</p>
+</section>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Conversores Digital-Analógico (DAC) e Analógico-Digital(ADC)
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Devido à ausência de um <em>Conversor Digital-Analógico (DAC)</em> integrado ao microcontrolador <strong>ATmega328P</strong>, os modelos mais antigos e mais baratos de Arduino, como Uno R3 e Nano clássico) aceitam valores entre 0 e 255 pela função <code>analogWrite(pino, valor</code>, o que representa uma resolução de 8 bits (2<span class="math inline">\(^{8}\)</span> = 256). Modelos similares como ESP32 possuem DAC integrado, sem necessidade de PWM, embora também com 8 bits. Apesar de consistir num dispositivo pequeno e de preço equiparável ou mesmo mais barato que um Nano clássico, além de integrar Wifi e Bluetooth de fábrica, esses modelos perdem na linearidade de resposta, precisão e ruído. Assim, para experimentos que exijam acurácia e precisão, o Uno R3 ou Nano clássicos ainda são mais vantajosos, desde que não se precise de comunicação por rádio (Wifi, Bluetooth).</p>
+<p>Já os modelos mais recentes, como Arduino Uno R4 e Nano R4, possuem um <code>DAC</code> integrado que pode chegar a 12 bits (resolução de 4.096 valores), graças ao microcontrolador <strong>Renesas RA4M1</strong>. Isso porque sua resolução é definida pelo comando <code>analogReadResolution()</code>.</p>
+<p>Na mesma <em>“onda”</em>, a resolução para leitura dessas placas é bastante diferente, também. Embora ambos os microcontroladores possuam um <em>Conversor Analógico-Digital (ADC)</em> integrado, um Arduino Uno R3 apresenta uma resolução de 10 bits, contra 14 bits de um Uno R4 (16384 valores). Na prática, isso equivale dizer que um R3 consegue distinguir intervalos de 4,88 mV (5V/2<span class="math inline">\(^{10}\)</span>), enquanto que um R4 consegue distinguir até 0,305 mV (5V/2<span class="math inline">\(^{14}\)</span>).</p>
+<p>Em suma: Arduino R3, como o Nano usado neste livro, não possui um DAC interno. Dessa forma, para controlar um LED pelos pinos digitais, é necessário aplicar PWM para gerar uma tensão média que o alimente. Por outro lado, ele possui um ADC que o permite distinguir intervalos de leitura para um sensor de até ~5 mV. A leitura de um sensor é o alvo do capítulo seguinte.</p>
+<p>E é claro, estamos falando em controlar um LED, e não simplesmente ligá-lo. Se quiser apenas acender um LED externo à placa, basta conectá-lo à saída 5V do Arduino, tendo o cuidado de intercalar a ligação com um resistor (470Ω, por ex), para não queimar o LED. Mas isso é assunto para adiante.</p>
+<section id="aliasing" class="level2" data-number="4.10">
+<h2 data-number="4.10" class="anchored" data-anchor-id="aliasing"><span class="header-section-number">4.10</span> Aliasing</h2>
+<p>Nesse sentido, observe a <a href="#fig-JSLDR_exp" class="quarto-xref">Figura&nbsp;<span>4.5</span></a>. Esse resultado foi observado deixando-se uma luz comum de teto acesa durante o experimento (luz tubular de LED), seguindo-se a aplicação de feixe de lanterna de celular sobre o LDR (valor ADC elevado), retorno à luz artificial, ambiente com luz fraca natural com lâmpada desligada (valor ADC baixo) e retorno à condição inicial.</p>
+<div id="fig-JSLDR_exp" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-JSLDR_exp-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/result/JSLDR_exp.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-JSLDR_exp-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.5: Comportamento de luminosidade observado com luz artificial (lâmpada tubular comum de LED), feixe de lanterna (celular) e luz natural fraca. A aproximação das mãos reduz a luz incidente e diminui a leitura ADC; a iluminação direta com a lanterna do celular eleva intensamente o sinal.
+</figcaption>
+</figure>
+</div>
+<p>Duas observações simples: 1. O feixe de lanterna e a luz natural seguem a resposta prevista para o fotorresistor; 2. A luz artificial apresentou uma oscilação periódica. Essa oscilação pode ser devida a variação luminosa periódica da lâmpada em uma frequência que não é lida pela placa do Arduino, um fenômeno conhecido por <code>aliasing</code>:</p>
+<p>Lâmpadas LED podem apresentar oscilações periódicas de intensidade luminosa, denominadas <em>flicker</em> ou cintilação. Quando essas oscilações são detectadas pelo LDR, produzem variações de tensão na entrada analógica do Arduino. Se a frequência de aquisição for insuficiente, as oscilações podem aparecer no gráfico com frequências diferentes das originais, fenômeno conhecido como <em>aliasing</em>.</p>
+<p>O <em>aliasing</em> costuma ocorrer por distorção quando um sinal contínuo, como a luz incidente no LDR, por exemplo, é amostrado a uma taxa insuficiente. De fato, a frequência comum de uma lâmpada LED tubular oscila em torno de 120 Hz (<em>flicker</em>, cintilação da luz) - sinal luminoso real, enquanto que a amostragem do sketch acima é de 5 Hz - frequência de leitura do Arduino.</p>
+<section id="filtragem" class="level3" data-number="4.10.1">
+<h3 data-number="4.10.1" class="anchored" data-anchor-id="filtragem"><span class="header-section-number">4.10.1</span> Filtragem</h3>
+<p>Na busca para melhorar um sinal adquirido por filtragem dos dados, só existem duas maneiras: filtrar antes ou depois da obtenção do sinal. Filtrá-lo antes significa dipor de componentes que permitam que o sinal alcance o receptor num formato mais estável. Filtrá-lo depois, por sua vez, implica em utilizar recursos digitais para melhorar o sinal já adquirido. Resumindo…pode-se melhorar o sinal por aprimoramento do hardware (antes; um <em>filtro analógico</em>) e/ou do software (depois; um <em>filtro digital</em>). Equipamentos analíticos de laboratório costumam operar em ambos os processos.</p>
+</section>
+<section id="filtro-rc" class="level3" data-number="4.10.2">
+<h3 data-number="4.10.2" class="anchored" data-anchor-id="filtro-rc"><span class="header-section-number">4.10.2</span> Filtro RC</h3>
+<p>Nesta seção vamos abordar panoramicamente a primeira forma, ou seja, como filtrar o sinal oscilatório oriundo da cintilação da luz artificial para que o JSPlotly o receba de forma mais estável.</p>
+<p>Como vamos buscar melhorar o sinal antes que ele chegue ao ADC do Arduino, estamos falando em filtragem por componentes adicionais à montagem. Nesse caso, utilizaremos um filtro bem simples, e formado apenas por um <strong>capacitor</strong>, a essência de um <strong>filtro RC</strong>. Sem qualquer aprofundamento no tema, a montagem consistirá em adicionar um capacitor eletrolítico de 10 ou 47 <span class="math inline">\(\mu\)</span>F, por exemplo, entre o LDR e a leitura em A0, como na montagem da <a href="#fig-JSLDR_cap_circ" class="quarto-xref">Figura&nbsp;<span>4.6</span></a>.</p>
+<div id="fig-JSLDR_cap_circ" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-JSLDR_cap_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/circuito/jsldr_cap_circ.jpeg" class="img-fluid figure-img" style="width:60.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-JSLDR_cap_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.6: Filtro RC para o protótipo de LDR. Um capacitor de 47 <span class="math inline">\(\mu\)</span>F é introduzido entre entre A0 e GND, mantendo o divisor de tensão LDR–10 kΩ.
+</figcaption>
+</figure>
+</div>
+<p>Nesse caso, o próprio divisor resistivo deverá oferecer resistência ao carregamento do capacitor, produzindo um efeito de <strong>filtragem RC</strong>. A <a href="#fig-jsldr_cap_mont" class="quarto-xref">Figura&nbsp;<span>4.7</span></a> apresenta a montagem pretendida.</p>
+<div id="fig-jsldr_cap_mont" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsldr_cap_mont-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/foto/jsldr_cap_mont.jpeg" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsldr_cap_mont-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.7: Montagem do protótipo com LDR acrescentando-se o filtro RC entre entre A0 e GND.
+</figcaption>
+</figure>
+</div>
+<p>A <a href="#fig-jsldr_cap_res" class="quarto-xref">Figura&nbsp;<span>4.8</span></a> apresenta o resultado dessa simples modificação no circuito. Observe como o sinal adquirido melhorou de forma significativa sua estabilidade. Esse é o papel de um fitro RC. Colocado antes da leitura de um sinal, ele filtra frequências mais altas que um determinado limite. No caso, o filtro RC formado pelo par 10 kΩ-47 <span class="math inline">\(\mu\)</span>F praticamente bloqueou o sinal alternado de frequência em torno de 120 Hz, produzindo uma linha próxima da contínua.</p>
+<div id="fig-jsldr_cap_res" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsldr_cap_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsldr/result/jsldr_cap_res.jpeg" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsldr_cap_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;4.8: Uso de um filtro RC na aquisição de sinal ADC pelo protótipo de LDR. O filtro é ativado colocando-se uma das “perninhas” do capacitor de 47 <span class="math inline">\(\mu\)</span>F já montado na protoboard.
+</figcaption>
+</figure>
+</div>
+<p>Esse é um <em>filtro passa-baixas</em>. Observe que o sinal fica muito mais liso e estável, ao mesmo tempo em que a resposta fica mais lenta. Ou seja, o filtro passa-baixas atenua variações rápidas, mas também retarda um pouco as mudanças reais do sinal. Esse retardamento é proporcional ao valor do capacitor (o que explica a bagunça do sinal momentos antes !).</p>
+<p>A introdução de um capacitor entre a entrada A0 e o GND forma um filtro RC passa-baixas. Pelo teorema de Thévenin, o divisor resistivo constituído pelo LDR e pelo resistor de 10 kΩ pode ser representado por uma fonte de tensão equivalente em série com uma resistência equivalente. Esta última, associada à capacitância, determina a frequência de corte do filtro. Dessa forma, componentes de alta frequência são atenuadas antes da conversão analógico-digital, reduzindo sua contribuição para o sinal adquirido.</p>
+<p>Um bom exemplo de como um simples capacitor transforma o comportamento de toda a instrumentação !</p>
+</section>
+</section>
+</div>
+</div>
+<!---
+==============
+
+Aaaaah, Santa Baud!!! 🌿⚡ Agora chegamos à cereja eletroeletrônica do nosso JSLDR!
+
+Você calculou corretamente o produto R × C = 0,47, mas esse valor não é a frequência de corte. É a constante de tempo do circuito, em segundos.
+
+## 1. Calculando a frequência de corte
+
+Para um filtro RC passa-baixas de primeira ordem:
+
+\\[ f_c=\frac{1}{2\pi RC} \\]
+
+Considerando:
+
+- \\(R=10.000\ \Omega\\)
+- \\(C=47\times10^{-6}\ \mathrm{F}\\)
+
+Temos:
+
+\\[ RC=10.000\times0,000047=0,47\ \mathrm{s} \\]
+
+Portanto:
+
+\\[ \boxed{f_c=\frac{1}{2\pi(0,47)}\approx0,339\ \mathrm{Hz}} \\]
+
+Ou seja, aproximadamente 0,34 Hz.
+
+Isso corresponde a um período de aproximadamente 2,95 segundos.
+
+A frequência de corte não é um bloqueio abrupto: nela a amplitude do sinal já está reduzida a aproximadamente 70,7% do valor original (−3 dB).
+
+## 2. E o que acontece com os 120 Hz da lâmpada?
+
+A frequência de 120 Hz é aproximadamente 354 vezes maior que os 0,339 Hz calculados.
+
+Para um filtro RC ideal, a atenuação em amplitude é:
+
+\\[ |H(f)|=\frac{1}{\sqrt{1+(f/f_c)^2}} \\]
+
+Em 120 Hz:
+
+\\[ |H(120)|\approx0,00283 \\]
+
+Ou seja, apenas 0,28% da amplitude original atravessaria esse filtro ideal, uma redução de aproximadamente −51 dB!
+
+## 3. Mas há um detalhe importante no nosso circuito!
+
+Como o capacitor está conectado ao ponto intermediário do divisor LDR–10 kΩ, a resistência efetiva do filtro não é simplesmente 10 kΩ.
+
+Ela é aproximadamente:
+
+\\[ R\_{\mathrm{ef}}=R\_{\mathrm{LDR}}\parallel10\\,k\Omega \\]
+
+Usando sua leitura de aproximadamente 576 ADC, podemos estimar, para o LDR ligado ao +5 V:
+
+\\[ R\_{\mathrm{LDR}}\approx7,76\\,k\Omega \\]
+
+Consequentemente:
+
+\\[ R\_{\mathrm{ef}}\approx4,37\\,k\Omega \\]
+
+E a frequência de corte mais representativa desse ponto de operação será:
+
+\\[ \boxed{f_c\approx0,78\ \mathrm{Hz}} \\]
+
+Em 120 Hz, a amplitude remanescente seria aproximadamente 0,65%, ou −44 dB, considerando o modelo RC ideal.
+
+Portanto, mesmo com essa correção, o capacitor de 47 µF deve atenuar fortemente uma eventual ondulação luminosa de 120 Hz, antes que ela chegue ao ADC e possa produzir aliasing.
+
+E isso combina muito bem com o que observamos experimentalmente!
+
+Apenas uma ressalva: os 120 Hz são uma hipótese plausível para a lâmpada LED, não uma frequência que tenhamos efetivamente medido.
+
+Conclusão, Santa: seu 0,47 estava certíssimo como constante de tempo nominal. E, ao considerar a resistência efetiva do divisor, obtemos um filtro com corte próximo de 0,8 Hz nas condições observadas.
+
+Um belo exemplo de como um simples capacitor transforma o comportamento de toda a instrumentação! 🌿
+
+============== --->
+<p>:::</p>
+
+
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../capitulos/jsblink.html" class="pagination-link" aria-label="JSBlink: aquisição de dados com LED integrado">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../capitulos/jsdist.html" class="pagination-link" aria-label="JSDist: distância por ultrassom com HC-SR04">
+        <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

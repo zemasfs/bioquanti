@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.22">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>14&nbsp; JSVolt: voltimetria digital e instrumentação virtual – Arduino e JSPlotly</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../capitulos/jsamp.html" rel="next">
+<link href="../capitulos/jsturb.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7b4406b7675125bc2ba204020e191172.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-a6de7af39d0256c7bcc1e0790152b0fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../capitulos/jsvolt.html"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Arduino e JSPlotly</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Apresentação</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../preparacao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Preparação: Arduino, JSPlotly e segurança</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsblink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsldr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsdist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsmotion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">JSMotion: aceleração e inclinação com MPU6050</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsservo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jspulse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jslume.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsbalance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jscond.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsturb.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsvolt.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsamp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsplink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../apendice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Índice</h2>
+   
+  <ul>
+  <li><a href="#referências" id="toc-referências" class="nav-link active" data-scroll-target="#referências"><span class="header-section-number">14.9</span> Referências</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+CONTEXTO <img src="../figuras/icons/tronco_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>O JSVolt é um protótipo educacional de voltímetro de corrente contínua com Arduino Nano clássico (ATmega328P), Web Serial e JSPlotly. Utiliza o ADS1115 externo, adquirido para as atividades de instrumentação. O mensurando é a diferença de potencial entre a entrada e a referência comum. O painel frontal virtual, inspirado em instrumentos de bancada e no LabVIEW, integra indicadores digitais, ponteiro analógico, controle rotativo e gráficos científicos.</p>
+<p><strong>Depois de explorar, você consegue:</strong></p>
+<ul>
+<li>medir tensões contínuas e compreender a função de um ADC;</li>
+<li>distinguir resolução nominal, repetibilidade, sensibilidade e exatidão;</li>
+<li>calibrar um voltímetro com duas referências;</li>
+<li>operar um painel virtual e distinguir escala de visualização de faixa elétrica;</li>
+<li>investigar o ganho programável e a resolução nominal do ADS1115.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+FUNDAMENTOS <img src="../figuras/icons/ramo_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="diferença-de-potencial-e-digitalização" class="level2" data-number="14.1">
+<h2 data-number="14.1" class="anchored" data-anchor-id="diferença-de-potencial-e-digitalização"><span class="header-section-number">14.1</span> Diferença de potencial e digitalização</h2>
+<p>A diferença de potencial elétrico entre dois pontos é a energia potencial elétrica por unidade de carga. Sua unidade é o volt (J/C). Um voltímetro é ligado em paralelo aos pontos de interesse. Idealmente, sua impedância de entrada seria infinita; na prática, a conexão modifica o circuito em alguma medida.</p>
+</section>
+<section id="ads1115" class="level2" data-number="14.2">
+<h2 data-number="14.2" class="anchored" data-anchor-id="ads1115"><span class="header-section-number">14.2</span> ADS1115</h2>
+<p>O ADS1115 é um conversor delta-sigma com multiplexador, amplificador de ganho programável e comunicação I²C. Nesta montagem utilizamos AIN0 em modo single-ended, alimentação de 5 V e ganho configurado para fundo de escala bipolar de ±4,096 V. O código é assinado; para entradas positivas utilizam-se nominalmente os códigos 0 a 32767. A conversão é</p>
+<p><span id="eq-jsvolt-ads"><span class="math display">\[
+q_A=\frac{4,096}{32768}=0,000125\;\mathrm{V},\qquad V_A=D_Aq_A.
+\tag{14.1}\]</span></span></p>
+<p>O passo nominal é 125 µV, sem implicar exatidão equivalente nem 16 bits positivos em modo single-ended. Pequenos códigos negativos próximos de zero podem decorrer de offset e ruído. A faixa do PGA não autoriza tensões externas aos limites de alimentação. Neste capítulo, restringimos a entrada do ADS1115 a 0–4,0 V no ganho padrão. Para ganhos maiores, mantenha a entrada abaixo do fundo de escala selecionado.</p>
+</section>
+<section id="carregamento-do-circuito" class="level2" data-number="14.3">
+<h2 data-number="14.3" class="anchored" data-anchor-id="carregamento-do-circuito"><span class="header-section-number">14.3</span> Carregamento do circuito</h2>
+<p>Para uma fonte equivalente de Thévenin, com tensão <span class="math inline">\(V_s\)</span>, resistência <span class="math inline">\(R_s\)</span> e impedância resistiva de entrada <span class="math inline">\(R_{in}\)</span>, temos</p>
+<p><span id="eq-jsvolt-load"><span class="math display">\[
+V_m=V_s\frac{R_{in}}{R_s+R_{in}}.
+\tag{14.2}\]</span></span></p>
+<p>O modelo é simplificado: entradas de ADC podem apresentar comportamento dinâmico de amostragem. Fontes de baixa impedância favorecem a aquisição; considere a impedância de entrada do ADS1115, que varia com o ganho. Um buffer pode reduzir o carregamento, respeitando seus próprios limites elétricos.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+MONTAGEM <img src="../figuras/icons/folha_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Componente</th>
+<th>Especificação</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Arduino</td>
+<td>Nano clássico, 5 V, ATmega328P</td>
+</tr>
+<tr class="even">
+<td>ADC externo</td>
+<td>ADS1115 clássico, endereço 0x48</td>
+</tr>
+<tr class="odd">
+<td>Fonte de teste</td>
+<td>Pilha AA isolada ou potenciômetro de 10 kΩ</td>
+</tr>
+<tr class="even">
+<td>Outros</td>
+<td>Protoboard, jumpers, multímetro</td>
+</tr>
+<tr class="odd">
+<td>Filtro RC opcional</td>
+<td>Resistor de 4,7 kΩ e capacitor de 100 µF</td>
+</tr>
+</tbody>
+</table>
+<section id="montagem-com-ads1115" class="level2" data-number="14.4">
+<h2 data-number="14.4" class="anchored" data-anchor-id="montagem-com-ads1115"><span class="header-section-number">14.4</span> Montagem com ADS1115</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>ADS1115</th>
+<th>Nano ou fonte</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VDD/VCC</td>
+<td>5V (módulo compatível)</td>
+</tr>
+<tr class="even">
+<td>GND</td>
+<td>GND comum e negativo da pilha</td>
+</tr>
+<tr class="odd">
+<td>SDA</td>
+<td>A4</td>
+</tr>
+<tr class="even">
+<td>SCL</td>
+<td>A5</td>
+</tr>
+<tr class="odd">
+<td>ADDR</td>
+<td>GND (endereço 0x48)</td>
+</tr>
+<tr class="even">
+<td>AIN0</td>
+<td>Positivo da pilha</td>
+</tr>
+<tr class="odd">
+<td>ALRT, AIN1–3</td>
+<td>Não conectados</td>
+</tr>
+</tbody>
+</table>
+<div id="fig-jsvolt_circFilt" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsvolt_circFilt-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsvolt/circuit/jsvolt_circFilt.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsvolt_circFilt-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;14.1: Montagem funcional do JSVolt com ADS1115 e referência comum.
+</figcaption>
+</figure>
+</div>
+<p>Confirme os nomes dos terminais na placa real. A ordem física varia entre fabricantes. Não conecte duas fontes de alimentação diretamente entre si. Nunca utilize rede elétrica, fontes não isoladas, baterias de tensão elevada ou entradas negativas. O knob virtual não fornece proteção contra sobretensão. Para gerar uma tensão ajustável, conecte as extremidades de um potenciômetro de 10 kΩ entre GND e uma fonte DC isolada de até 3 V; ligue o cursor à entrada do ADC e una as referências comuns.</p>
+</section>
+<section id="sketch" class="level2" data-number="14.5">
+<h2 data-number="14.5" class="anchored" data-anchor-id="sketch"><span class="header-section-number">14.5</span> Sketch</h2>
+<p>Instale <strong>Adafruit ADS1X15</strong> e suas dependências pelo gerenciador de bibliotecas do Arduino IDE. O protocolo serial a 115200 baud envia <code>t,adc,fonte,fsr</code>, isto é, tempo em segundos, código inteiro, identificador ADS e fundo de escala positivo em volts. O painel utiliza esse último campo para converter automaticamente os códigos. O ganho é configurado no sketch, não pelo knob visual.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>JSVolt_ADS1115.ino</strong></pre>
+</div>
+<div class="sourceCode" id="cb1" data-filename="JSVolt_ADS1115.ino"><pre class="sourceCode cpp code-with-copy"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// JSVolt - Nano + ADS1115 (biblioteca Adafruit ADS1X15)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;Wire.h&gt;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;Adafruit_ADS1X15.h&gt;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>Adafruit_ADS1115 ads<span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co">// Altere apenas GANHO; computeVolts fornece o fator correspondente.</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">adsGain_t</span> GANHO <span class="op">=</span> GAIN_ONE<span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span> <span class="dt">long</span> anterior <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setup<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>begin<span class="op">(</span><span class="dv">115200</span><span class="op">);</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(!</span>ads<span class="op">.</span>begin<span class="op">(</span><span class="bn">0x48</span><span class="op">))</span> <span class="op">{</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>println<span class="op">(</span>F<span class="op">(</span><span class="st">"ERRO: ADS1115 ausente"</span><span class="op">));</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="op">(</span><span class="kw">true</span><span class="op">)</span> delay<span class="op">(</span><span class="dv">1000</span><span class="op">);</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  ads<span class="op">.</span>setGain<span class="op">(</span>GANHO<span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  ads<span class="op">.</span>setDataRate<span class="op">(</span>RATE_ADS1115_128SPS<span class="op">);</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span>F<span class="op">(</span><span class="st">"t,adc,fonte,fsr"</span><span class="op">));</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  <span class="dt">unsigned</span> <span class="dt">long</span> agora <span class="op">=</span> millis<span class="op">();</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(</span>agora <span class="op">-</span> anterior <span class="op">&lt;</span> <span class="dv">100</span><span class="op">)</span> <span class="cf">return</span><span class="op">;</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  anterior <span class="op">=</span> agora<span class="op">;</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>  <span class="dt">int16_t</span> adc <span class="op">=</span> ads<span class="op">.</span>readADC_SingleEnded<span class="op">(</span><span class="dv">0</span><span class="op">);</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>print<span class="op">(</span>agora <span class="op">/</span> <span class="fl">1000.0</span><span class="op">,</span> <span class="dv">3</span><span class="op">);</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span> Serial<span class="op">.</span>print<span class="op">(</span>adc<span class="op">);</span> Serial<span class="op">.</span>print<span class="op">(</span>F<span class="op">(</span><span class="st">",ADS,"</span><span class="op">));</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span>ads<span class="op">.</span>computeVolts<span class="op">(</span><span class="dv">16384</span><span class="op">)</span> <span class="op">*</span> <span class="fl">2.0</span><span class="bu">f</span><span class="op">,</span> <span class="dv">3</span><span class="op">);</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>A <a href="#fig-jsvolt_foto" class="quarto-xref">Figura&nbsp;<span>14.2</span></a> apresenta a disposição de componentes e conexões na protoboard para o JSVolt.</p>
+<div id="fig-jsvolt_foto" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsvolt_foto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsvolt/fotos/jsvolt_foto.jpeg" class="img-fluid figure-img" style="width:70.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsvolt_foto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;14.2: Montagem do JSVolt em matriz de contatos de 830 furos. Observe Arduino Nano, ADS1115, potenciômetro de 10k com knob e filtro RC montados.
+</figcaption>
+</figure>
+</div>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+EXPERIMENTO <img src="../figuras/icons/flor_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="operação-do-painel-jsplotly" class="level2" data-number="14.6">
+<h2 data-number="14.6" class="anchored" data-anchor-id="operação-do-painel-jsplotly"><span class="header-section-number">14.6</span> Operação do painel JSPlotly</h2>
+<p>Carregue <a href="../apps/JSVolt.js">JSVolt</a> no Ace e pressione <em>Add</em>. O painel é inserido após a área do editor, quando identificada. Utilize um navegador com Web Serial (Chromium em HTTPS ou localhost). Feche o monitor serial e pressione <em>Conectar USB</em>. O indicador LED verde sinaliza a abertura da porta; dados válidos aparecem no display. Sem conexão, o painel permanece sem dados.</p>
+<section id="o-painel-virtual" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="o-painel-virtual">O painel virtual</h3>
+<p>O painel apresenta tensão digital, código ADC, passo nominal, média, desvio-padrão amostral, mínimo e máximo das últimas 20 leituras. O indicador analógico acompanha a tensão corrigida. Para um melhor aproveitamento, confira suas características:</p>
+<ol type="1">
+<li>O knob pode ser manipulado pelo mouse, toque ou teclas direcionais: escolha 0,1; 0,5; 1; 2 ou 5 V de escala visual (<em>zoom</em> em tempo real).</li>
+<li>A escala afeta o gráfico e o ponteiro, não o ADC. O aviso de fora de escala não indica necessariamente saturação elétrica.</li>
+<li>Autoescala escolhe a menor escala disponível que acomoda o máximo recente. Valores negativos ou acima da escala continuam armazenados e podem ser inspecionados no CSV.</li>
+<li>A chave Aquisição ON/OFF permite pausar o registro local sem interromper o firmware.</li>
+<li>A janela temporal pode ser de 10, 30 ou 60 s. Limpar remove os dados e as capturas pendentes, mantendo a calibração aplicada. A troca de sessão ou ganho reinicia dados e calibração.</li>
+<li>Exportar CSV salva até 20000 registros recentes.</li>
+<li>Exportar HTML gera um relatório com gráfico da janela exibida e dados.</li>
+<li>Uma mudança de ganho inicia nova série e invalida a calibração anterior.</li>
+<li>Exporte os dados antes de mudar de ganho.</li>
+<li>HOLD congela apenas a indicação digital.</li>
+<li>REL subtrai uma referência capturada do display. O ponteiro, o gráfico e as estatísticas permanecem absolutos.</li>
+<li>O seletor de visualização alterna tendência temporal e histograma; este utiliza os dados da janela temporal.</li>
+</ol>
+</section>
+</section>
+<section id="calibração-instrumental" class="level2" data-number="14.7">
+<h2 data-number="14.7" class="anchored" data-anchor-id="calibração-instrumental"><span class="header-section-number">14.7</span> Calibração instrumental</h2>
+<p>Escolha duas tensões estáveis e bem separadas dentro da faixa permitida. Registre o valor medido simultaneamente no multímetro no campo Ref. 1. Aguarde 20 novas leituras estáveis e pressione Capturar 1. Repita para Ref. 2 e Capturar 2. Pressione <em>Aplicar = Add</em>. O painel calcula</p>
+<p><span id="eq-jsvolt-cal"><span class="math display">\[
+a=\frac{V_{r2}-V_{r1}}{V_{m2}-V_{m1}},\qquad b=V_{r1}-aV_{m1}.
+\tag{14.3}\]</span></span></p>
+<p>A tensão corrigida passa a ser</p>
+<p><span id="eq-jsvolt-correct"><span class="math display">\[
+V_{cal}=aV_m+b.
+\tag{14.4}\]</span></span></p>
+<p>A transformação é aplicada aos registros anteriores e futuros da sessão. A calibração não aumenta a resolução física do ADC. Use um terceiro ponto independente para avaliar o erro residual.</p>
+<section id="a-matemática-por-trás-do-botão-aplicar" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="a-matemática-por-trás-do-botão-aplicar">A matemática por trás do botão Aplicar</h3>
+<p>Exemplo exclusivamente didático: se as médias brutas forem 0,020 V e 2,970 V, e as referências forem 0,000 V e 3,000 V, então <span class="math inline">\(a=3/2,95\approx1,016949\)</span> e <span class="math inline">\(b\approx-0,020339\)</span> V. Uma leitura bruta de 1,500 V resulta em aproximadamente 1,50508 V. Esses números não são resultados experimentais do protótipo.</p>
+</section>
+</section>
+<section id="experimento-1-pilha-aa" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="experimento-1-pilha-aa">Experimento 1 — Pilha AA</h2>
+<p>Meça a tensão em circuito aberto com o multímetro e com o JSVolt. Registre média, desvio-padrão e diferença em relação ao multímetro. Não conecte a pilha ao terminal 5V. Compare a repetibilidade, sem assumir que o multímetro seja um padrão perfeito.</p>
+</section>
+<section id="experimento-2-linearidade-e-resolução" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="experimento-2-linearidade-e-resolução">Experimento 2 — Linearidade e resolução</h2>
+<p>Utilize o potenciômetro alimentado por uma fonte de até 3 V. Escolha cinco posições e anote as tensões de referência. Calibre com dois extremos e examine os três pontos intermediários. Faça pequenos ajustes no cursor e observe a mudança de códigos. Para comparar ganhos, utilize o ensaio proposto em Aprofundando.</p>
+</section>
+<section id="experimento-3-descarga-de-capacitor" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="experimento-3-descarga-de-capacitor">Experimento 3 — Descarga de capacitor</h2>
+<p>Carregue um capacitor de 47 µF (observe polaridade) com uma fonte de até 3 V. Desconecte o positivo da fonte e coloque um resistor de 100 kΩ em paralelo ao capacitor, mantendo a referência comum. Registre a tensão durante a descarga, sem reconectar a fonte. O modelo ideal é</p>
+<p><span id="eq-jsvolt-rc"><span class="math display">\[
+V(t)=V_0e^{-t/RC}.
+\tag{14.5}\]</span></span></p>
+<p>A constante de tempo nominal é 4,7 s. A impedância de entrada, fuga do capacitor, tolerâncias e amostragem podem alterar a curva. Compare o tempo de queda até <span class="math inline">\(V_0/e\)</span> com a previsão e discuta as limitações do modelo de carregamento.</p>
+</section>
+<section id="experimento-4-filtragem-analógica-e-digital" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="experimento-4-filtragem-analógica-e-digital">Experimento 4 — Filtragem analógica e digital</h2>
+<p>Monte o filtro passa-baixas RC opcional mostrado na <a href="#fig-jsvolt_filtro" class="quarto-xref">Figura&nbsp;<span>14.3</span></a>. O resistor de 4,7 kΩ fica em série entre a fonte de teste e AIN0; o capacitor de 100 µF fica entre AIN0 e GND (positivo em AIN0, caso seja eletrolítico). Mantenha ADDR em GND e as demais ligações do ADS1115. Com uma pilha AA ou fonte isolada de até 3 V e ganho unitário, compare quatro condições: sem filtro, apenas RC, apenas média móvel (N=10), e RC mais média móvel. Desligue a alimentação ao alterar a montagem; aguarde estabilização e limpe a série antes de cada ensaio. Exporte cada CSV separadamente.</p>
+<div id="fig-jsvolt_filtro" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsvolt_filtro-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsvolt/circuit/jsvolt_filtro.png" class="img-fluid figure-img" style="width:60.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsvolt_filtro-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;14.3: Filtro RC passa-baixas opcional, antes do ADC.
+</figcaption>
+</figure>
+</div>
+<p>Escolha <em>Média móvel</em> no painel (OFF, 5, 10 ou 20 amostras). O gráfico mostra uma curva filtrada adicional em laranja; o histograma sobrepõe as distribuições. Display, ponteiro e calibração não são alterados pelo filtro digital. Compare os desvios-padrão em regime estacionário e os tempos de resposta após variar a fonte. O CSV preserva códigos, tensões brutas e calibradas, N e saída filtrada; o filtro é recalculado sobre a série armazenada ao mudar N. Não confunda o sinal bruto digitalizado com a tensão antes do filtro físico.</p>
+</section>
+<section id="resultados" class="level2" data-number="14.8">
+<h2 data-number="14.8" class="anchored" data-anchor-id="resultados"><span class="header-section-number">14.8</span> Resultados</h2>
+<p>O ensaio experimental do JSVolt, utilizando o conversor ADS1115 associado a um filtro analógico RC passa-baixas, permitiu registrar a evolução temporal da tensão produzida pelo ajuste sucessivo de um potenciômetro linear de 10 kΩ. Observe a presença de três fenômenos na <a href="#fig-jsvolt_res" class="quarto-xref">Figura&nbsp;<span>14.4</span></a> - <em>degraus de tensão</em> produzidos pelas sucessivas mudanças de posição do potenciômetro, <em>transições arredondadas</em> compatíveis com a resposta exponencial do filtro RC passa-baixas, bem como <em>saturação instrumental</em> corresponedente ao código máximo positivo do ADC (em 4,095875 V.</p>
+<p>O perfil em degraus observado no gráfico da <a href="#fig-jsvolt_res" class="quarto-xref">Figura&nbsp;<span>14.4</span></a> apresenta transições suavizadas, compatíveis com o comportamento exponencial de carga e descarga do capacitor.</p>
+<div id="fig-jsvolt_res" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsvolt_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsvolt/result/jsvolt_res.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsvolt_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;14.4: Painel de instrumento virtual para o JSVolt.
+</figcaption>
+</figure>
+</div>
+<p>A constante de tempo nominal do filtro é de 0,47 s, embora seu valor efetivo também dependa da <em>resistência equivalente de Thévenin</em> do potenciômetro (<a href="#fig-jsvolt_thevenin" class="quarto-xref">Figura&nbsp;<span>14.5</span></a>). Observa-se, ao final do ensaio, a saturação do conversor em 4,095875 V, correspondente ao código digital 32767 e à configuração do amplificador de ganho programável (PGA) na faixa de ±4,096 V. Perceba que o experimento permite integrar, em uma mesma plataforma instrumental, <em>conceitos de condicionamento analógico, resolução digital, resposta dinâmica e limitações da faixa de medição</em>.</p>
+<div id="fig-jsvolt_thevenin" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsvolt_thevenin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsvolt/circuit/jsvolt_thevenin.png" class="img-fluid figure-img" style="width:65.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsvolt_thevenin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;14.5: Equivalente de Thévenin representado para o potenciômetro como dois resistores, e cujos valores dependem da posição do cursor.
+</figcaption>
+</figure>
+</div>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+APROFUNDANDO…
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A resolução nominal descreve o passo de quantização, enquanto a repetibilidade descreve a dispersão sob condições definidas. A exatidão é um conceito qualitativo de proximidade do valor verdadeiro; o erro pode ser estimado frente a uma referência conhecida. O número de dígitos exibidos não estabelece a incerteza da medida.</p>
+<p>A calibração afim corrige estimativas de ganho e offset. Não elimina não linearidade, deriva térmica, ruído ou erros do padrão. Um resultado científico requer condições de medida documentadas, avaliação de incerteza e rastreabilidade quando aplicável.</p>
+<section id="ganho-programável-sensibilidade-e-resolução" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="ganho-programável-sensibilidade-e-resolução">Ganho programável, sensibilidade e resolução</h2>
+<p>O PGA modifica a relação entre a tensão diferencial de entrada e o código digital sem aumentar o número de bits do conversor. Para um fundo de escala bipolar de <span class="math inline">\(\pm F\)</span>, o passo nominal e a sensibilidade ideal em códigos por volt são</p>
+<p><span id="eq-jsvolt-pga"><span class="math display">\[
+q=\frac{2F}{2^{16}}=\frac{F}{32768},\qquad S_D=\frac{\partial D}{\partial V}=\frac{32768}{F}.
+\tag{14.6}\]</span></span></p>
+<p>A relação <span class="math inline">\(F=4,096/G\)</span> associa o fundo de escala ao ganho nominal <span class="math inline">\(G\)</span>. A reconstrução instrumental é <span class="math inline">\(V=Dq\)</span>. Em modo single-ended o sinal útil é positivo, com código máximo 32767; a escala bipolar não permite aplicar tensões negativas aos pinos. Cada entrada deve permanecer entre GND e VDD em operação normal, mesmo quando <span class="math inline">\(F\)</span> excede VDD.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Ganho no sketch</th>
+<th style="text-align: right;"><span class="math inline">\(F\)</span> (V)</th>
+<th style="text-align: right;"><span class="math inline">\(q\)</span> (µV/código)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>GAIN_TWOTHIRDS</code></td>
+<td style="text-align: right;">6,144</td>
+<td style="text-align: right;">187,5</td>
+</tr>
+<tr class="even">
+<td><code>GAIN_ONE</code></td>
+<td style="text-align: right;">4,096</td>
+<td style="text-align: right;">125</td>
+</tr>
+<tr class="odd">
+<td><code>GAIN_TWO</code></td>
+<td style="text-align: right;">2,048</td>
+<td style="text-align: right;">62,5</td>
+</tr>
+<tr class="even">
+<td><code>GAIN_FOUR</code></td>
+<td style="text-align: right;">1,024</td>
+<td style="text-align: right;">31,25</td>
+</tr>
+<tr class="odd">
+<td><code>GAIN_EIGHT</code></td>
+<td style="text-align: right;">0,512</td>
+<td style="text-align: right;">15,625</td>
+</tr>
+<tr class="even">
+<td><code>GAIN_SIXTEEN</code></td>
+<td style="text-align: right;">0,256</td>
+<td style="text-align: right;">7,8125</td>
+</tr>
+</tbody>
+</table>
+<p>Por exemplo, para 100 mV ideais, o ganho unitário produz 800 códigos e o ganho 16 produz 12800 códigos. A sensibilidade digital cresce 16 vezes. Se o erro de quantização puder ser modelado como uniforme entre <span class="math inline">\(-q/2\)</span> e <span class="math inline">\(q/2\)</span>, sua incerteza-padrão é</p>
+<p><span id="eq-jsvolt-uq"><span class="math display">\[
+u_q=\frac{q}{\sqrt{12}}.
+\tag{14.7}\]</span></span></p>
+<p>Isso corresponde a 36,1 µV e 2,26 µV, respectivamente, somente para a contribuição de quantização. Não equivale à incerteza total. Ruído, offset, ganho, temperatura, carregamento e referência de calibração devem ser avaliados. A impedância de entrada depende do PGA; fontes de alta impedância podem exigir buffer. O ADS1115 permite taxas internas de 8, 16, 32, 64, 128, 250, 475 e 860 conversões/s. Taxa menor pode reduzir ruído; consulte as tabelas de ruído do fabricante. A taxa serial deste sketch continua nominalmente em 10 Hz a 128 SPS; a 8 SPS a conversão já excede 100 ms.</p>
+</section>
+<section id="experimento-complementar-do-milivolt-ao-microvolt" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="experimento-complementar-do-milivolt-ao-microvolt">Experimento complementar — do milivolt ao microvolt</h2>
+<p>Monte um divisor com 15 kΩ e 1 kΩ em série sobre uma pilha AA isolada: a tensão sobre 1 kΩ será aproximadamente 94 mV para 1,5 V. Conecte AIN0 ao nó central e GND ao negativo. Meça com multímetro. Grave o sketch com <code>GAIN_ONE</code>, aguarde estabilização e exporte uma série. Repita com <code>GAIN_SIXTEEN</code>, sem modificar a fonte. Compare média, desvio-padrão em volts, número de códigos distintos e histogramas; calibre cada ganho separadamente. A resolução nominal não garante que as menores diferenças sejam distinguíveis do ruído. Nunca use a pilha diretamente com <code>GAIN_SIXTEEN</code> para este ensaio, pois saturaria a conversão.</p>
+</section>
+<section id="bibliotecas-e-desempenho" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="bibliotecas-e-desempenho">Bibliotecas e desempenho</h2>
+<p>A biblioteca <code>avdweb_AnalogReadFast</code>, de Albert van Dalen, acelera a aquisição dos ADCs internos de placas Arduino; não é um driver do ADS1115. A Adafruit ADS1X15 expõe os seis ganhos do PGA e as taxas de conversão do módulo. Alterar biblioteca não modifica por si só o passo físico de quantização; estratégias de média, filtragem e configuração podem modificar a dispersão e a largura de banda observadas.</p>
+</section>
+<section id="processamento-digital" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="processamento-digital">Processamento digital</h2>
+<p>O firmware transmite nominalmente 10 amostras por segundo. A frequência de Nyquist da série é 5 Hz; componentes acima desse limite podem sofrer aliasing. A taxa interna do ADS1115 (128 conversões/s) não equivale à taxa de registros enviada. O painel preserva a série bruta e permite calcular uma média móvel causal opcional. Para <span class="math inline">\(n\)</span> leituras, o desvio-padrão amostral é</p>
+<p><span id="eq-jsvolt-sd"><span class="math display">\[
+s=\sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(V_i-\bar V)^2}.
+\tag{14.8}\]</span></span></p>
+</section>
+<section id="filtro-analógico-passa-baixas-rc" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="filtro-analógico-passa-baixas-rc">Filtro analógico passa-baixas RC</h2>
+<p>O capacitor desvia componentes rápidas do sinal para a referência comum; o resistor limita a corrente de carga. Para fonte ideal e entrada de alta impedância, a função de transferência, a constante de tempo e a frequência de corte são</p>
+<p><span id="eq-jsvolt-lpf"><span class="math display">\[
+H(j\omega)=\frac{1}{1+j\omega RC},\quad \tau=RC,\quad f_c=\frac{1}{2\pi RC}.
+\tag{14.9}\]</span></span></p>
+<p>Com 4,7 kΩ e 100 µF, <span class="math inline">\(\tau=0,47\)</span> s e <span class="math inline">\(f_c\approx0,339\)</span> Hz. A resposta a um degrau de amplitude <span class="math inline">\(V_0\)</span> é <span class="math inline">\(V_0(1-e^{-t/\tau})\)</span>, atingindo aproximadamente 95% em 1,41 s. A resistência de Thévenin da fonte soma-se ao resistor de filtro e modifica a constante de tempo; a impedância do ADC e a fuga do capacitor também podem alterar o resultado. O RC atenua componentes acima de Nyquist antes da aquisição, mas não elimina completamente aliasing. Use fonte de baixa impedância e considere um buffer ao trabalhar com fontes de alta impedância ou ganhos elevados.</p>
+</section>
+<section id="filtro-digital-de-média-móvel" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="filtro-digital-de-média-móvel">Filtro digital de média móvel</h2>
+<p>A média móvel causal de N amostras é</p>
+<p><span id="eq-jsvolt-ma"><span class="math display">\[
+y[k]=\frac{1}{N}\sum_{i=0}^{N-1}x[k-i].
+\tag{14.10}\]</span></span></p>
+<p>Para ruído branco independente de desvio-padrão <span class="math inline">\(\sigma\)</span>, a saída em regime estacionário possui <span class="math inline">\(\sigma_y=\sigma/\sqrt{N}\)</span>. Ruídos correlacionados, deriva e interferências periódicas não obedecem necessariamente a essa redução. A resposta em magnitude é</p>
+<p><span id="eq-jsvolt-ma-response"><span class="math display">\[
+|H(f)|=\left|\frac{\sin(\pi N f/f_s)}{N\sin(\pi f/f_s)}\right|.
+\tag{14.11}\]</span></span></p>
+<p>No limite em DC, o ganho é unitário. O primeiro zero ocorre em <span class="math inline">\(f_s/N\)</span> e o atraso de grupo nominal é <span class="math inline">\((N-1)/(2f_s)\)</span>. Para <span class="math inline">\(f_s=10\)</span> Hz:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">N</th>
+<th style="text-align: right;">Primeiro zero (Hz)</th>
+<th style="text-align: right;">Atraso (s)</th>
+<th style="text-align: right;">Redução ideal de DP</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0,20</td>
+<td style="text-align: right;">2,24 vezes</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0,45</td>
+<td style="text-align: right;">3,16 vezes</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">0,5</td>
+<td style="text-align: right;">0,95</td>
+<td style="text-align: right;">4,47 vezes</td>
+</tr>
+</tbody>
+</table>
+<p>A saída só é calculada após N leituras e reinicia após lacunas superiores a 0,25 s. O DP filtrado é calculado sobre as saídas válidas das últimas 20 posições; elas são correlacionadas, portanto não constituem 20 observações independentes. A média móvel não recupera frequências já aliasadas, não corrige offset e não melhora a resolução física do ADC. Os filtros em cascata multiplicam suas respostas em frequência, trocando largura de banda e velocidade de resposta por redução de ruído.</p>
+</section>
+<section id="instrumentação-virtual" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="instrumentação-virtual">Instrumentação virtual</h2>
+<p>O painel frontal separa a camada física (fonte, ADC e comunicação), a camada de processamento (conversão, calibração e estatística) e a interface humana (knob, chave, LED, display e gráfico). O controle rotativo usa SVG e eventos de ponteiro; o gráfico usa Plotly. A mesma arquitetura permite substituir o hardware sem reconstruir toda a interação. Esse é um primeiro passo para instrumentos integrados de calorimetria, fotometria e eletroanálise.</p>
+</section>
+<section id="o-equivalente-de-thévenin-e-o-filtro-rc" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="o-equivalente-de-thévenin-e-o-filtro-rc">O equivalente de Thévenin e o filtro RC</h2>
+<p>Embora a constante de tempo nominal do filtro RC seja determinada pelo produto entre a resistência e a capacitância, devemos considerar que a fonte de tensão empregada neste experimento — o potenciômetro B10K — também apresenta uma resistência de saída que depende da posição angular de seu cursor.</p>
+<p>A constante de tempo nominal do filtro é dada pela <a href="#eq-jsvolt-tau" class="quarto-xref">Equação&nbsp;<span>14.12</span></a>:</p>
+<p><span id="eq-jsvolt-tau"><span class="math display">\[
+\tau = RC
+\tag{14.12}\]</span></span></p>
+<p>Considerando os componentes empregados no protótipo, temos:</p>
+<p><span class="math display">\[
+\tau = 4700 \times 100 \times 10^{-6}
+     = 0{,}47 \;\mathrm{s}
+\]</span></p>
+<p>Entretanto, pelo teorema de Thévenin, podemos representar o potenciômetro como uma fonte ideal de tensão associada em série a uma resistência equivalente. Para determinar essa resistência, considera-se a fonte de alimentação ideal substituída por um curto-circuito. Assim, as duas porções resistivas do potenciômetro, situadas acima e abaixo do cursor, passam a constituir uma associação em paralelo, conforme a <a href="#eq-jsvolt-thevenin" class="quarto-xref">Equação&nbsp;<span>14.13</span></a>.</p>
+<p><span id="eq-jsvolt-thevenin"><span class="math display">\[
+R_{\mathrm{Th}} = R_1 \parallel R_2
+= \frac{R_1 R_2}{R_1 + R_2}
+\tag{14.13}\]</span></span></p>
+<p>Para um potenciômetro linear de resistência total <span class="math inline">\(R_P\)</span>, cuja posição relativa do cursor é representada por <span class="math inline">\(\alpha\)</span>, variando entre 0 e 1, podemos escrever:</p>
+<p><span id="eq-jsvolt-r1"><span class="math display">\[
+R_1 = (1-\alpha)R_P
+\tag{14.14}\]</span></span></p>
+<p><span id="eq-jsvolt-r2"><span class="math display">\[
+R_2 = \alpha R_P
+\tag{14.15}\]</span></span></p>
+<p>Substituindo a <a href="#eq-jsvolt-r1" class="quarto-xref">Equação&nbsp;<span>14.14</span></a> e a <a href="#eq-jsvolt-r2" class="quarto-xref">Equação&nbsp;<span>14.15</span></a> na <a href="#eq-jsvolt-thevenin" class="quarto-xref">Equação&nbsp;<span>14.13</span></a>, obtemos:</p>
+<p><span id="eq-jsvolt-rthpos"><span class="math display">\[
+R_{\mathrm{Th}} = R_P\alpha(1-\alpha)
+\tag{14.16}\]</span></span></p>
+<p>Na posição central do potenciômetro B10K, temos <span class="math inline">\(\alpha = 0{,}5\)</span> e, consequentemente, <span class="math inline">\(R_1 = R_2 = 5000\;\Omega\)</span>.</p>
+<p><span class="math display">\[
+R_{\mathrm{Th}} =
+\frac{5000 \times 5000}{5000 + 5000}
+= 2500\;\Omega
+\]</span></p>
+<p>Portanto, desprezando o carregamento elétrico imposto pela entrada do ADS1115, a resistência efetivamente associada ao capacitor corresponde à soma da resistência do filtro com a resistência equivalente de Thévenin do potenciômetro. A constante de tempo efetiva é, então, expressa pela <a href="#eq-jsvolt-tauef" class="quarto-xref">Equação&nbsp;<span>14.17</span></a>.</p>
+<p><span id="eq-jsvolt-tauef"><span class="math display">\[
+\tau_{\mathrm{ef}} = (R + R_{\mathrm{Th}})C
+\tag{14.17}\]</span></span></p>
+<p>Para o cursor situado na posição central:</p>
+<p><span class="math display">\[
+\tau_{\mathrm{ef}} =
+(4700 + 2500) \times 100 \times 10^{-6}
+= 0{,}72\;\mathrm{s}
+\]</span></p>
+<p>A frequência de corte efetiva do filtro passa-baixas também passa a depender da posição do cursor, conforme a <a href="#eq-jsvolt-fcef" class="quarto-xref">Equação&nbsp;<span>14.18</span></a>.</p>
+<p><span id="eq-jsvolt-fcef"><span class="math display">\[
+f_c = \frac{1}{2\pi\tau_{\mathrm{ef}}}
+= \frac{1}{2\pi(R+R_{\mathrm{Th}})C}
+\tag{14.18}\]</span></span></p>
+<p>A <a href="#tbl-jsvolt-thevenin" class="quarto-xref">Tabela&nbsp;<span>14.1</span></a> apresenta os valores teóricos calculados para diferentes posições do potenciômetro.</p>
+<div id="tbl-jsvolt-thevenin" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-jsvolt-thevenin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Tabela&nbsp;14.1: Influência da posição do cursor do potenciômetro B10K sobre a resistência equivalente de Thévenin, a constante de tempo e a frequência de corte do filtro RC. Valores teóricos nominais.
+</figcaption>
+<div aria-describedby="tbl-jsvolt-thevenin-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 17%">
+<col style="width: 22%">
+<col style="width: 25%">
+<col style="width: 22%">
+<col style="width: 11%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: center;">Posição do cursor</th>
+<th style="text-align: right;"><span class="math inline">\(R_{\mathrm{Th}}\)</span> (kΩ)</th>
+<th style="text-align: right;"><span class="math inline">\(R_{\mathrm{total}}\)</span> (kΩ)</th>
+<th style="text-align: right;"><span class="math inline">\(\tau_{\mathrm{ef}}\)</span> (s)</th>
+<th style="text-align: right;"><span class="math inline">\(f_c\)</span> (Hz)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: center;">0%</td>
+<td style="text-align: right;">0,000</td>
+<td style="text-align: right;">4,700</td>
+<td style="text-align: right;">0,470</td>
+<td style="text-align: right;">0,339</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">25%</td>
+<td style="text-align: right;">1,875</td>
+<td style="text-align: right;">6,575</td>
+<td style="text-align: right;">0,658</td>
+<td style="text-align: right;">0,242</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">50%</td>
+<td style="text-align: right;">2,500</td>
+<td style="text-align: right;">7,200</td>
+<td style="text-align: right;">0,720</td>
+<td style="text-align: right;">0,221</td>
+</tr>
+<tr class="even">
+<td style="text-align: center;">75%</td>
+<td style="text-align: right;">1,875</td>
+<td style="text-align: right;">6,575</td>
+<td style="text-align: right;">0,658</td>
+<td style="text-align: right;">0,242</td>
+</tr>
+<tr class="odd">
+<td style="text-align: center;">100%</td>
+<td style="text-align: right;">0,000</td>
+<td style="text-align: right;">4,700</td>
+<td style="text-align: right;">0,470</td>
+<td style="text-align: right;">0,339</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="implicações-instrumentais" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="implicações-instrumentais">Implicações instrumentais</h2>
+<p>Um aspecto particularmente interessante desse experimento é que, mesmo sem modificarmos fisicamente os componentes do filtro RC, sua resposta dinâmica pode ser alterada simplesmente pelo deslocamento do cursor do potenciômetro.</p>
+<p>Na posição central, a constante de tempo aumenta aproximadamente 53,2% em relação ao valor nominal, enquanto a frequência de corte diminui aproximadamente 34,7%.</p>
+<p>Esse fenômeno evidencia a importância de considerar a impedância de saída das fontes de sinal no projeto de instrumentos científicos, especialmente quando associadas a circuitos de condicionamento analógico e conversores analógico-digitais.</p>
+<p>As transições suavizadas observadas no perfil em degraus obtido experimentalmente com o JSVolt são compatíveis com a resposta dinâmica do filtro RC. A determinação experimental das constantes de tempo, entretanto, exigiria a análise individual das transições, considerando a posição final do potenciômetro, as tolerâncias dos componentes e o carregamento imposto pelo conversor.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="Uso de multímetro">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Uso de multímetro
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Utilize a função V DC, pontas nos terminais COM e V, em paralelo com a entrada. Teste também o potenciômetro, conectando as pontas de prova do multímetro conforme a <a href="#fig-jsvolt_multim" class="quarto-xref">Figura&nbsp;<span>14.6</span></a>. Gire o knob e vá observando a leitura de tensão.</p>
+<div id="fig-jsvolt_multim" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsvolt_multim-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsvolt/circuit/jsvolt_multim.png" class="img-fluid figure-img" style="width:65.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsvolt_multim-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;14.6: Conexões do multímetro para observação do potenciômetro no JSVolt.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<section id="referências" class="level2" data-number="14.9">
+<h2 data-number="14.9" class="anchored" data-anchor-id="referências"><span class="header-section-number">14.9</span> Referências</h2>
+<ul>
+<li>Texas Instruments. <em>ADS1115 Data Sheet</em>. <a href="https://www.ti.com/product/ADS1115" class="uri">https://www.ti.com/product/ADS1115</a></li>
+<li>Adafruit. <em>ADS1X15 Arduino Library</em>. <a href="https://github.com/adafruit/Adafruit_ADS1X15" class="uri">https://github.com/adafruit/Adafruit_ADS1X15</a></li>
+<li>Albert van Dalen. <em>avdweb_AnalogReadFast</em>. <a href="https://github.com/avdwebLibraries/avdweb_AnalogReadFast" class="uri">https://github.com/avdwebLibraries/avdweb_AnalogReadFast</a></li>
+<li>MDN. <em>Web Serial API</em>. <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API" class="uri">https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API</a></li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../capitulos/jsturb.html" class="pagination-link" aria-label="JSTurb: turbidimetria com módulo sensor">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../capitulos/jsamp.html" class="pagination-link" aria-label="JSAmp: amperimetria digital e instrumentação autônoma">
+        <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

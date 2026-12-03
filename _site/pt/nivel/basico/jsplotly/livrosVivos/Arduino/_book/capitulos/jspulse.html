@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.22">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>8&nbsp; JSPulse: frequência cardíaca com MAX30102 – Arduino e JSPlotly</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../capitulos/jslume.html" rel="next">
+<link href="../capitulos/jsservo.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7b4406b7675125bc2ba204020e191172.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-a6de7af39d0256c7bcc1e0790152b0fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../capitulos/jspulse.html"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Arduino e JSPlotly</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Apresentação</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../preparacao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Preparação: Arduino, JSPlotly e segurança</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsblink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsldr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsdist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsmotion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">JSMotion: aceleração e inclinação com MPU6050</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsservo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jspulse.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jslume.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsbalance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jscond.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsturb.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsvolt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsamp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsplink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../apendice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+        
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+CONTEXTO <img src="../figuras/icons/tronco_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>JSPulse</strong> é um protótipo de JSPlotly interfaceado a Arduino e sensor óptico MAX30102.O objeto de aprendizagem permite observar pequenas oscilações da luz refletida pelo dedo, associadas à circulação pulsátil do sangue.</p>
+<p><strong>Depois de explorar, você consegue:</strong></p>
+<ul>
+<li>distinguir pulso periférico de atividade elétrica cardíaca;</li>
+<li>explicar a fotopletismografia - método que mede variações no volume de sangue nos tecidos e na microcirculação por um sensor óptico;</li>
+<li>identificar picos e estimar batimentos cardíacos por minuto (BPM);</li>
+<li>avaliar artefatos, ruído e limites da medição óptica.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+FUNDAMENTOS <img src="../figuras/icons/ramo_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>A contração cardíaca produz uma onda de pressão que percorre as artérias. Essa variação periódica do volume sanguíneo modifica a absorção e o espalhamento da luz. Quando se coloca um dedo sobre um sensor óptico capaz de medir essas variações por meio de emissores vermelho/infravermelho e um fotodetector, como o módulo <em>MAX30102</em>, torna-se possível medir a frequência cardíaca (BPM ou batimentos por minuto) pela leitura da luz refletida. Nesse caso, o sinal medido reflete a técnica de <em>fotopletismografia</em> (PPG).</p>
+<section id="componentes-contínua-e-pulsátil" class="level2" data-number="8.1">
+<h2 data-number="8.1" class="anchored" data-anchor-id="componentes-contínua-e-pulsátil"><span class="header-section-number">8.1</span> Componentes contínua e pulsátil</h2>
+<p>O sinal óptico pode ser interpretado, de maneira simplificada, como a soma de uma componente de base e uma componente pulsátil:</p>
+<p><span id="eq-PPG"><span class="math display">\[
+PPG(t)=DC(t)+AC(t)+\varepsilon(t),
+\tag{8.1}\]</span></span></p>
+<p>em que <span class="math inline">\(DC\)</span> é o nível de base associado à geometria, tecidos e iluminação; <span class="math inline">\(AC\)</span> é a oscilação relacionada ao pulso; e <span class="math inline">\(\varepsilon\)</span> reúne ruído e artefatos de movimento. O sinal bruto do sensor MAX30102 é uma contagem digital, não uma unidade direta de pressão, oxigenação ou volume sanguíneo.</p>
+</section>
+<section id="frequência-cardíaca-a-partir-dos-intervalos" class="level2" data-number="8.2">
+<h2 data-number="8.2" class="anchored" data-anchor-id="frequência-cardíaca-a-partir-dos-intervalos"><span class="header-section-number">8.2</span> Frequência cardíaca a partir dos intervalos</h2>
+<p>Se os picos consecutivos ocorrem em <span class="math inline">\(t_i\)</span> e <span class="math inline">\(t_{i+1}\)</span>, o intervalo entre pulsos é <span class="math inline">\(\Delta t=t_{i+1}-t_i\)</span>. Assim:</p>
+<p><span id="eq-FC_i"><span class="math display">\[
+FC_i=\frac{60}{\Delta t\,(\mathrm{s})}=\frac{60000}{\Delta t\,(\mathrm{ms})}\quad\mathrm{BPM}.
+\tag{8.2}\]</span></span></p>
+<p><em>Exemplo:</em> para <span class="math inline">\(\Delta t=800\,\mathrm{ms}\)</span>, <span class="math inline">\(FC=75\,\mathrm{BPM}\)</span>. Em vários pulsos, pode-se usar <span class="math inline">\(FC=60000/\overline{\Delta t}\)</span>, desde que os intervalos tenham sido corretamente identificados. Uma estimativa de frequência do pulso não é necessariamente idêntica à frequência elétrica do coração em todas as condições.</p>
+</section>
+<section id="amostragem-e-artefatos" class="level2" data-number="8.3">
+<h2 data-number="8.3" class="anchored" data-anchor-id="amostragem-e-artefatos"><span class="header-section-number">8.3</span> Amostragem e artefatos</h2>
+<p>No Arduino, a aquisição do sinal foi configurada para aproximadamente <span class="math inline">\(f_s=50\,\mathrm{Hz}\)</span>, com intervalo nominal de <span class="math inline">\(20\,\mathrm{ms}\)</span> entre leituras exibidas (<code>INTERVALO_MS = 20</code>). A taxa real depende do processamento, comunicação serial e disponibilidade das amostras no FIFO (<em>First-In, First-Out</em> para gestão de amostras, ou <em>Primeiro que Entra, Primeiro que Sai</em>). Movimentos, pressão excessiva do dedo, luz ambiente e contato irregular podem criar picos falsos ou eliminar pulsos verdadeiros.</p>
+<p><em>Nota:</em> o MAX30102 também possui recursos para oximetria, mas <em>não é possível inferir </em>SpO₂* confiável apenas com uma razão simples entre as contagens brutas. Isso exige processamento e calibração adequados, o que não é o escopo desse capítulo, cuja finalidade é didática e não clínica.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+MONTAGEM <img src="../figuras/icons/folha_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="materiais" class="level2" data-number="8.4">
+<h2 data-number="8.4" class="anchored" data-anchor-id="materiais"><span class="header-section-number">8.4</span> Materiais</h2>
+<ul>
+<li>Arduino clássico (ATmega328P), cabo USB de dados e protoboard;</li>
+<li>módulo <em>breakout</em> MAX30102, fios jumper;</li>
+<li>computador com Arduino IDE, biblioteca <em>SparkFun MAX3010x Pulse and Proximity Sensor Library</em></li>
+</ul>
+</section>
+<section id="compatibilidade-elétrica-atenção-especial" class="level2" data-number="8.5">
+<h2 data-number="8.5" class="anchored" data-anchor-id="compatibilidade-elétrica-atenção-especial"><span class="header-section-number">8.5</span> Compatibilidade elétrica: atenção especial</h2>
+<p>O chip MAX30102 não é um componente de alimentação direta em 5 V. Placas comerciais variam: algumas possuem reguladores e conversores de nível; outras expõem protocolo de comunicação serial I²C em 1,8 V ou 3,3 V. <strong>Antes de ligar, confirme no esquema ou na documentação do seu módulo a tensão de VIN/VCC e a tensão dos pull-ups SDA/SCL.</strong> O Nano clássico usa lógica de 5 V: se o módulo não possuir adaptação de nível apropriada, empregue um conversor bidirecional I²C. A saída 3V3 do Nano tem capacidade limitada; confirme o consumo do módulo. Não suponha que qualquer <em>breakout</em> MAX30102 (ou <em>breakout board</em>) tenha comunicação compatível só porque os pinos do Arduino se encaixam (compatibilidade física).</p>
+</section>
+<section id="ligações-elétricas" class="level2" data-number="8.6">
+<h2 data-number="8.6" class="anchored" data-anchor-id="ligações-elétricas"><span class="header-section-number">8.6</span> Ligações elétricas</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">MAX30102 (breakout compatível)</th>
+<th style="text-align: left;">Arduino Nano</th>
+<th style="text-align: left;">Função</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>VIN</code> / <code>VCC</code></td>
+<td style="text-align: left;"><code>3V3</code> <em>somente se permitido pelo módulo</em></td>
+<td style="text-align: left;">Alimentação</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>GND</code></td>
+<td style="text-align: left;"><code>GND</code></td>
+<td style="text-align: left;">Terra comum</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>SDA</code></td>
+<td style="text-align: left;"><code>A4</code> <em>via adaptação de nível se necessária</em></td>
+<td style="text-align: left;">Dados I²C</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>SCL</code></td>
+<td style="text-align: left;"><code>A5</code> <em>via adaptação de nível se necessária</em></td>
+<td style="text-align: left;">Relógio I²C</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>INT</code></td>
+<td style="text-align: left;">Não conectado</td>
+<td style="text-align: left;">Interrupção opcional</td>
+</tr>
+</tbody>
+</table>
+<div id="fig-jspulse-circ" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspulse-circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspulse/circuit/jspulse_circuit.png" class="img-fluid figure-img" style="width:95.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspulse-circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;8.1: Esquema didático do JSPulse. Antes de reproduzir as ligações, verifique alimentação e níveis I²C do breakout específico.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sketch" class="level2" data-number="8.7">
+<h2 data-number="8.7" class="anchored" data-anchor-id="sketch"><span class="header-section-number">8.7</span> Sketch</h2>
+<p>Instale a biblioteca <em>SparkFun MAX3010x Sensor Library</em> no Gerenciador de Bibliotecas da IDE. Embora o arquivo de cabeçalho se chame <code>MAX30105.h</code>, a biblioteca também suporta o MAX30102. O sketch transmite <code>ms,ir,red</code> a <em>115200 baud</em>. O campo <code>ms</code> é o tempo do microcontrolador, não um <em>timestamp</em> de precisão de cada conversão do ADC (horário de registro do evento).</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>jspulse.ino</strong></pre>
+</div>
+<div class="sourceCode" id="cb1" data-filename="jspulse.ino"><pre class="sourceCode cpp code-with-copy"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;Wire.h&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">"MAX30105.h"</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>MAX30105 sensor<span class="op">;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">uint32_t</span> INTERVALO_MS <span class="op">=</span> <span class="dv">20</span><span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">uint32_t</span> ultimo <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setup<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>begin<span class="op">(</span><span class="dv">115200</span><span class="op">);</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  Wire<span class="op">.</span>begin<span class="op">();</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(!</span>sensor<span class="op">.</span>begin<span class="op">(</span>Wire<span class="op">,</span> I2C_SPEED_FAST<span class="op">))</span> <span class="op">{</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>println<span class="op">(</span><span class="st">"ERRO: MAX30102 nao encontrado"</span><span class="op">);</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="cf">while</span> <span class="op">(</span><span class="kw">true</span><span class="op">)</span> delay<span class="op">(</span><span class="dv">1000</span><span class="op">);</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  sensor<span class="op">.</span>setup<span class="op">(</span><span class="bn">0x1F</span><span class="op">,</span> <span class="dv">4</span><span class="op">,</span> <span class="dv">2</span><span class="op">,</span> <span class="dv">100</span><span class="op">,</span> <span class="dv">411</span><span class="op">,</span> <span class="dv">4096</span><span class="op">);</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  sensor<span class="op">.</span>setPulseAmplitudeGreen<span class="op">(</span><span class="dv">0</span><span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span><span class="st">"ms,ir,red"</span><span class="op">);</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>  sensor<span class="op">.</span>check<span class="op">();</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(</span>millis<span class="op">()</span> <span class="op">-</span> ultimo <span class="op">&gt;=</span> INTERVALO_MS <span class="op">&amp;&amp;</span> sensor<span class="op">.</span>available<span class="op">())</span> <span class="op">{</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>    ultimo <span class="op">=</span> millis<span class="op">();</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> ir <span class="op">=</span> sensor<span class="op">.</span>getIR<span class="op">();</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="dt">uint32_t</span> red <span class="op">=</span> sensor<span class="op">.</span>getRed<span class="op">();</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    sensor<span class="op">.</span>nextSample<span class="op">();</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>print<span class="op">(</span>ultimo<span class="op">);</span> Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>print<span class="op">(</span>ir<span class="op">);</span> Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span> Serial<span class="op">.</span>println<span class="op">(</span>red<span class="op">);</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>O sensor é configurado com LED de baixa intensidade inicial (<code>0x1F</code>), média de 4 amostras, dois canais (vermelho e IR), taxa nominal de 100 amostras/s e resolução de pulso de 411 µs. A transmissão é limitada a aproximadamente 50 linhas/s. Como a taxa de aquisição e a taxa de envio não são idênticas, ajustes poderão ser necessários conforme o sinal e o módulo.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+EXPERIMENTO <img src="../figuras/icons/flor_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="procedimento" class="level2" data-number="8.8">
+<h2 data-number="8.8" class="anchored" data-anchor-id="procedimento"><span class="header-section-number">8.8</span> Procedimento</h2>
+<ol type="1">
+<li>Identifique os pinos e confira a compatibilidade elétrica do módulo <strong>antes de energizar</strong>.</li>
+<li>Monte o circuito conforme <a href="#fig-jspulse-circ" class="quarto-xref">Figura&nbsp;<span>8.1</span></a>, observando as ressalvas de tensão e níveis lógicos.</li>
+<li>Carregue <code>jspulse.ino</code> e abra o Monitor Serial a 115200 baud. Confirme a chegada de linhas <code>ms,ir,red</code>.</li>
+<li>Feche o Monitor Serial. No JSPlotly, carregue o script <a href="../apps/JSPulse.js">JSPulse</a>.</li>
+<li>Conecte a porta via Web Serial e represente <code>IR × tempo</code> e <code>vermelho × tempo</code>.</li>
+<li>Repouse suavemente a polpa do dedo sobre o sensor durante 20 a 30 segundos, evitando movimentos e pressão excessiva.</li>
+<li>Observe a componente DC e os pulsos; estime os intervalos entre máximos ou mínimos consistentes (a polaridade depende da configuração óptica).</li>
+<li>Calcule BPM a partir de pelo menos cinco intervalos válidos. Compare com uma contagem manual do pulso por 30 s, multiplicada por dois.</li>
+<li>Repita após retirar e recolocar o dedo; discuta mudanças de amplitude, linha de base e qualidade do sinal.</li>
+</ol>
+<div id="fig-jspulse" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspulse-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspulse/fotos/jspulse.jpeg" class="img-fluid figure-img" style="width:60.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspulse-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;8.2: Montagem do protótipo para JSPulse na protoboard.
+</figcaption>
+</figure>
+</div>
+<section id="como-o-jspulse-opera" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="como-o-jspulse-opera">Como o JSPulse opera:</h3>
+<p>O painel <em>JSPulse</em> implementa o processamento automático do sinal fotopletismográfico (PPG), utilizando filtragem digital, remoção da componente contínua (DC) e detecção de máximos locais da componente pulsátil (AC). A partir dos intervalos temporais entre picos consecutivos, o programa estima a frequência cardíaca em batimentos por minuto (BPM).</p>
+<p>Além do gráfico PPG, o painel apresenta um mostrador numérico de BPM e um gráfico complementar com a evolução temporal da frequência cardíaca estimada. Os marcadores sobre o sinal infravermelho permitem identificar os eventos interpretados pelo algoritmo como pulsações.</p>
+<p>Resumindo, o script realiza quatro operações:</p>
+<ol type="1">
+<li>Remoção da linha de base (DC): separa as oscilações pulsáteis do sinal óptico.</li>
+<li>Suavização: utiliza um filtro exponencial para reduzir flutuações rápidas.</li>
+<li>Detecção de picos: identifica máximos locais do sinal infravermelho (IR), respeitando um intervalo mínimo de 350 ms.</li>
+<li>Cálculo da frequência cardíaca: utiliza os intervalos entre picos sucessivos para estimar o BPM, com uma mediana dos últimos intervalos válidos.</li>
+</ol>
+<p>O procedimento constitui uma estimativa experimental para fins didáticos, não substituindo equipamentos médicos validados. Movimentos do dedo, alterações de contato com o sensor e variações na iluminação podem introduzir artefatos e comprometer a identificação dos pulsos.</p>
+<div id="fig-jspulse_res" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspulse_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspulse/result/jspulse_res.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspulse_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;8.3: JSPulse apresentando valor de frequência cardíaca sob a deposição suave do dedo indicador deste autor no sensor óptico integrado do MAX30102 (“janela óptica”).
+</figcaption>
+</figure>
+</div>
+</section>
+</section>
+<section id="interpretação" class="level2" data-number="8.9">
+<h2 data-number="8.9" class="anchored" data-anchor-id="interpretação"><span class="header-section-number">8.9</span> Interpretação</h2>
+<p>Um traçado pulsátil regular permite estimar a frequência do <em>pulso periférico</em>. A amplitude bruta, por si só, não mede pressão arterial, volume sistólico nem saturação de oxigênio. Se não houver pulsos reconhecíveis, não se deve apresentar um BPM como resultado válido. O processamento automático com detecção de picos poderá ser acrescentado ao painel JSPlotly após validar o sinal bruto.</p>
+<section id="por-que-a-leitura-demora-a-estabilizar" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="por-que-a-leitura-demora-a-estabilizar">Por que a leitura demora a estabilizar?</h3>
+<p>Ao colocar o dedo sobre o MAX30102, a luz refletida e, consequentemente, as contagens do sensor podem mudar abruptamente. A geometria, a pressão de contato e pequenos movimentos também influenciam essa leitura. No JSPulse, os filtros digitais possuem <em>memória das amostras anteriores</em>, com a estimativa da linha de base (componente DC) adaptando-se ao novo nível óptico. Além disso, a estimativa de BPM depende de identificar sucessivos picos válidos. Assim, o tempo de estabilização observado não corresponde necessariamente ao tempo de resposta físico do sensor.</p>
+</section>
+<section id="por-que-surge-um-decaimento-aproximadamente-exponencial" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="por-que-surge-um-decaimento-aproximadamente-exponencial">Por que surge um decaimento aproximadamente exponencial?</h3>
+<p>O script usa uma <em>média exponencial recursiva</em> para estimar a componente DC do canal infravermelho:</p>
+<p><span id="eq-jspulse-dc-exponencial"><span class="math display">\[
+DC[n]=(1-\alpha)\,DC[n-1]+\alpha\,IR[n], \qquad \alpha=0{,}012.
+\tag{8.3}\]</span></span></p>
+<p>O sinal mostrado no gráfico é calculado pela diferença entre uma versão suavizada do sinal óptico e essa linha de base:</p>
+<p><span id="eq-jspulse-ac-exponencial"><span class="math display">\[
+PPG_{AC}[n]=IR_{\mathrm{suavizado}}[n]-DC[n].
+\tag{8.4}\]</span></span></p>
+<p>Quando o dedo provoca um aumento súbito das contagens, a suavização rápida acompanha a mudança antes da estimativa DC. A diferença entre elas apresenta inicialmente um <em>pico artificial</em> e depois diminui à medida que a linha de base alcança o novo patamar. Para uma entrada em degrau ideal, a parcela transitória do filtro DC é proporcional a <span class="math inline">\((1-\alpha)^n\)</span>, comportamento aproximadamente exponencial.</p>
+<p>Com intervalos efetivos de 20 ms entre as amostras, o valor de <span class="math inline">\(\alpha\)</span> usado no script corresponde a uma constante de tempo aproximada de:</p>
+<p><span id="eq-jspulse-tau"><span class="math display">\[
+\tau=-\frac{\Delta t}{\ln(1-\alpha)}\approx 1{,}66\ \mathrm{s}.
+\tag{8.5}\]</span></span></p>
+<p>Essa é uma <em>estimativa teórica</em>, válida para amostragem regular; a duração observada depende também da taxa efetiva de leituras, do comportamento do dedo, da escala do gráfico e de possíveis movimentos. Como referência, após cerca de <span class="math inline">\(5\tau\)</span>, uma resposta exponencial ideal já percorreu mais de 99% de sua adaptação.</p>
+<p>Resumindo, uma elevação muito grande seguida por decaimento lento não deve ser interpretada como um único pulso cardíaco. Trata-se, principalmente, de uma resposta transitória à mudança de condição óptica, acentuada pelo processamento digital. O sinal fisiológico de interesse são as oscilações periódicas de menor amplitude observadas durante contato estável.</p>
+<p>Isso pode ser testado comparando-se os traçados ao colocar o dedo rapidamente e ao apoiá-lo gradualmente. Observe como o transiente inicial muda, mesmo sem uma alteração correspondente da frequência cardíaca.</p>
+</section>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+SUGESTÃO
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><em>Intervalos:</em> marque seis picos consecutivos, calcule cinco intervalos e estime a média e o desvio-padrão de <span class="math inline">\(\Delta t\)</span>.</li>
+<li><em>Movimento:</em> compare traçados com o dedo imóvel e com movimento leve. Quantos picos falsos aparecem?</li>
+<li><em>Pressão:</em> varie suavemente a pressão de contato e descreva o efeito sobre as componentes DC e AC.</li>
+<li>**Processamento:*mpare o sinal bruto com um filtro de média móvel e discuta atraso e suavização.</li>
+<li><em>Comparação:</em> registre o pulso manual e o PPG; analise a concordância e possíveis fontes de erro.</li>
+</ol>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+APROFUNDANDO…
+</div>
+</div>
+<section id="filtragem-e-detecção-de-picos" class="level2 callout-body-container callout-body" data-number="8.10">
+<h2 data-number="8.10" class="anchored" data-anchor-id="filtragem-e-detecção-de-picos"><span class="header-section-number">8.10</span> Filtragem e detecção de picos</h2>
+<p>O <em>condicionamento de sinais</em> é uma etapa importante na aquisição de dados experimentais, permitindo reduzir ruídos e melhorar sua interpretação. Entre as técnicas utilizadas destaca-se a <strong>média móvel</strong>, que suaviza as oscilações indesejadas por meio da média de um conjunto de leituras consecutivas, facilitando a identificação das características do sinal de interesse.</p>
+<p>Uma média móvel de <span class="math inline">\(N\)</span> amostras pode ser calculada por:</p>
+<p><span id="eq-medmov"><span class="math display">\[
+\overline{x}[n]=\frac{1}{N}\sum_{k=0}^{N-1}x[n-k].
+\tag{8.6}\]</span></span></p>
+<p>Na equação, <em>x[n]</em> representa a leitura atual e N o número de amostras consideradas e <span class="math inline">\(\overline{x}[n]\)</span> é o sinal suavizado. O índice <em>k</em> representa o deslocamento temporal das amostras, variando de zero (leitura atual) até <em>(N-1)</em> (leitura mais antiga considerada).</p>
+<p>Ela reduz flutuações rápidas, mas também suaviza e atrasa os picos. Para estimar BPM automaticamente, é necessário remover a linha de base, reconhecer extremos com proeminência suficiente, rejeitar intervalos fisiologicamente implausíveis e declarar ausência de sinal quando necessário. A estimativa automática deverá ser validada frente a intervalos medidos manualmente.</p>
+</section>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled" title="Usando um multímetro">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Usando um multímetro
+</div>
+</div>
+<section id="monitoramento-da-alimentação-elétrica-e-do-sinal-ppg-com-multímetro-e-jsplotly" class="level2 callout-body-container callout-body" data-number="8.11">
+<h2 data-number="8.11" class="anchored" data-anchor-id="monitoramento-da-alimentação-elétrica-e-do-sinal-ppg-com-multímetro-e-jsplotly"><span class="header-section-number">8.11</span> Monitoramento da alimentação elétrica e do sinal PPG com multímetro e JSPlotly</h2>
+<p>O funcionamento do sensor MAX30102 depende de uma alimentação elétrica adequada para os LEDs, o fotodetector e os circuitos internos de processamento. Embora a intensidade da luz refletida pelo dedo varie com a pulsação sanguínea, essas oscilações não correspondem necessariamente a mudanças na tensão de alimentação do módulo.</p>
+<p>Neste experimento, o multímetro será utilizado para verificar a estabilidade da alimentação elétrica, enquanto o JSPlotly registrará simultaneamente o sinal fotopletismográfico (PPG), permitindo comparar duas grandezas distintas do mesmo sistema.</p>
+<section id="conexões" class="level4 unnumbered">
+<h4 class="unnumbered anchored" data-anchor-id="conexões">Conexões:</h4>
+<ol type="1">
+<li>Desconecte o Arduino Nano da USB antes de posicionar as pontas de prova.</li>
+<li>Mantenha as conexões originais entre o MAX30102 e o Arduino Nano.</li>
+<li>Configure o multímetro para medir tensão contínua (V⎓), utilizando os terminais <em>V/Ω</em> e <em>COM</em>.</li>
+<li>Conecte a ponta preta ao GND do módulo MAX30102 e a ponta vermelha ao terminal de alimentação VIN/VCC. Para facilitar, utilize um jumper curvadinho para apoiar cada ponta.</li>
+<li>Confira as conexões e reconecte o Arduino à porta USB.</li>
+</ol>
+<p><em>Importante:</em></p>
+<ul>
+<li>O multímetro deve ser conectado <em>em paralelo com a alimentação</em> sem interromper os fios que alimentam o sensor.</li>
+<li>Utilize exclusivamente a escala de tensão contínua, nunca a de corrente ou resistência.</li>
+<li>Não provoque contato entre as pontas de prova ou entre terminais adjacentes do módulo.</li>
+<li>A tensão medida deve ser comparada com a especificação elétrica da placa MAX30102 utilizada. O valor nominal depende da versão do módulo.</li>
+</ul>
+</section>
+<section id="procedimento-1" class="level4 unnumbered">
+<h4 class="unnumbered anchored" data-anchor-id="procedimento-1">Procedimento:</h4>
+<ol type="1">
+<li>Com o dedo afastado do sensor, registre a tensão de alimentação indicada pelo multímetro e observe os valores ópticos apresentados pelo JSPlotly.</li>
+<li>Posicione suavemente a polpa do dedo sobre o fotodetector, mantendo-a imóvel durante aproximadamente 20 segundos.</li>
+<li>Observe o sinal PPG, os picos detectados e a frequência cardíaca estimada em BPM. Simultaneamente, acompanhe a tensão indicada pelo multímetro.</li>
+<li>Retire o dedo e observe as alterações nas leituras ópticas. Compare novamente com a tensão de alimentação.</li>
+<li>Repita o procedimento, verificando a estabilidade elétrica e a reprodutibilidade do sinal PPG.</li>
+</ol>
+</section>
+<section id="resultados-e-interpretação" class="level4 unnumbered">
+<h4 class="unnumbered anchored" data-anchor-id="resultados-e-interpretação">Resultados e interpretação</h4>
+<p>Espera-se que o multímetro indique uma tensão aproximadamente constante e compatível com a alimentação nominal do módulo, independentemente da presença do dedo. Pequenas flutuações podem ocorrer devido ao consumo elétrico e às características da fonte.</p>
+<p>Em contrapartida, o JSPlotly deverá registrar alterações nas contagens ópticas quando o dedo for colocado ou retirado do sensor. Com posicionamento adequado e sinal suficiente, também poderão ser observadas oscilações periódicas associadas à pulsação sanguínea. A <a href="#fig-jspulse_multim" class="quarto-xref">Figura&nbsp;<span>8.4</span></a> apresenta alguns resultados desse experimento.</p>
+<div id="fig-jspulse_multim" class="quarto-layout-panel">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspulse_multim-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell" style="flex-basis: 50.0%;justify-content: center;">
+<p><img src="../figuras/jspulse/fotos/multi1.jpeg" class="img-fluid figure-img"></p>
+</div>
+<div class="quarto-layout-cell" style="flex-basis: 50.0%;justify-content: center;">
+<p><img src="../figuras/jspulse/fotos/multi2.jpeg" class="img-fluid figure-img"></p>
+</div>
+</div>
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell" style="flex-basis: 50.0%;justify-content: center;">
+<p><img src="../figuras/jspulse/result/res_mult1.png" class="img-fluid figure-img"></p>
+</div>
+<div class="quarto-layout-cell" style="flex-basis: 50.0%;justify-content: center;">
+<p><img src="../figuras/jspulse/result/res_mult2.png" class="img-fluid figure-img"></p>
+</div>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspulse_multim-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;8.4: Comparação dos registros gráficos do JSPulse antes e após a colocação do dedo sobre o sensor óptico e leitura de potencial elétrico por multímetro de bolso (ANENG-101).
+</figcaption>
+</figure>
+</div>
+<p>O gráfico de aproximadamente 30 segundos mostra oscilações regulares, com amplitudes da ordem de centenas de unidades relativas, como esperado para um sinal PPG <em>pulsátil</em>. Por outro lado, o segundo traçado já apresenta um transiente de posicionamento, com elevação abrupta perto de 75 segundos, seguida por um decaimento prolongado. Isso sugere uma alteração importante na condição óptica de leitura, provavelmente causada pelo contato ou reposicionamento do dedo.</p>
+<p>Quando esses achados são contrastados com os valores obtidos pelo multímetro, a comparação demonstra que o sinal fisiológico não é obtido pela medição direta da tensão de alimentação, mas sim pela detecção de variações luminosas, convertidas internamente em valores digitais pelo MAX30102 e transmitidas ao Arduino por comunicação I²C. Enquanto isso, o JSPulse apresenta graficamente o sinal do PPG e a estimativa de BPM.</p>
+<p>O experimento evidencia, portanto, a diferença entre <em>alimentação elétrica, aquisição de sinais e processamento digital</em>, três funções essenciais dos instrumentos científicos modernos.</p>
+</section>
+</section>
+</div>
+<div class="callout callout-style-default callout-warning no-icon callout-titled" title="Reflexão fisiológica e limites e segurança">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Reflexão fisiológica e limites e segurança
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>O intervalo entre dois picos PPG representa o período do pulso detectado na periferia. A propagação da onda desde o coração introduz atraso em relação ao ECG; por isso, <em>PPG e ECG não são medidas equivalentes</em>. Variações de perfusão, temperatura, movimento e posicionamento alteram a qualidade do traçado.</p>
+<p>Este protótipo é exclusivamente educacional: não deve ser usado para diagnóstico, monitoramento de emergência ou decisões terapêuticas. Não use leituras de BPM ou SpO₂ para avaliar situações clínicas. Evite cabos expostos, alimentação inadequada e contato de circuitos energizados com líquidos.</p>
+</div>
+</div>
+
+
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../capitulos/jsservo.html" class="pagination-link" aria-label="JSServo: controle de posição com SG90">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../capitulos/jslume.html" class="pagination-link" aria-label="JSLume: iluminância com BH1750 e JSPlotly">
+        <span class="nav-page-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.22">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>13&nbsp; JSTurb: turbidimetria com módulo sensor – Arduino e JSPlotly</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../capitulos/jsvolt.html" rel="next">
+<link href="../capitulos/jsph.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7b4406b7675125bc2ba204020e191172.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-a6de7af39d0256c7bcc1e0790152b0fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../capitulos/jsturb.html"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Arduino e JSPlotly</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Apresentação</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../preparacao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Preparação: Arduino, JSPlotly e segurança</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsblink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsldr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsdist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsmotion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">JSMotion: aceleração e inclinação com MPU6050</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsservo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jspulse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jslume.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsbalance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jscond.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsturb.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsvolt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsamp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsplink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../apendice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Índice</h2>
+   
+  <ul>
+  <li><a href="#referências" id="toc-referências" class="nav-link active" data-scroll-target="#referências"><span class="header-section-number">13.13</span> Referências</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+CONTEXTO <img src="../figuras/icons/tronco_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>O JSTurb é um protótipo educacional de instrumento óptico que associa uma sonda de turbidez, seu módulo condicionador, um Arduino Nano clássico (ATmega328P) e o JSPlotly. A aquisição é transmitida exclusivamente por USB (Web Serial), sem rede Wi-Fi. O mensurando de interesse é a turbidez da suspensão; a sonda transduz alterações ópticas em sinal elétrico, o Arduino digitaliza a tensão e o software estima uma resposta relativa mediante calibração.</p>
+<p><strong>Depois de explorar, você consegue:</strong></p>
+<ul>
+<li>distinguir turbidimetria de nefelometria;</li>
+<li>adquirir e interpretar tensão e códigos ADC;</li>
+<li>construir uma escala relativa de turbidez e avaliar suas limitações;</li>
+<li>investigar diluições, sedimentação, sensibilidade e repetibilidade;</li>
+<li>compreender como uma sonda em solução pode detectar um sinal sem que seus componentes eletrônicos tenham contato físico com a solução.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+FUNDAMENTOS <img src="../figuras/icons/ramo_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="turbidimetria-e-nefelometria" class="level2" data-number="13.1">
+<h2 data-number="13.1" class="anchored" data-anchor-id="turbidimetria-e-nefelometria"><span class="header-section-number">13.1</span> Turbidimetria e nefelometria</h2>
+<p>Partículas suspensas modificam a propagação da radiação por espalhamento e absorção. Na turbidimetria de transmissão, observa-se a redução do fluxo que chega ao detector no sentido de propagação do feixe. Na nefelometria, observa-se a radiação espalhada em uma direção definida, frequentemente a 90° em relação ao feixe incidente. A geometria, o comprimento de onda, o tamanho e o índice de refração das partículas influenciam a resposta.</p>
+<p>Para uma intensidade transmitida <span class="math inline">\(I\)</span> e uma intensidade de referência <span class="math inline">\(I_0\)</span>, a transmitância e a atenuação aparente são</p>
+<p><span id="eq-jsturb-trans"><span class="math display">\[
+T=\frac{I}{I_0},\qquad A_{\mathrm{ap}}=-\log_{10}T.
+\tag{13.1}\]</span></span></p>
+<p>Um modelo simplificado de extinção em meio homogêneo é</p>
+<p><span id="eq-jsturb-ext"><span class="math display">\[
+I=I_0\exp(-\mu_{\mathrm{ext}}l),
+\tag{13.2}\]</span></span></p>
+<p>em que <span class="math inline">\(l\)</span> é o caminho óptico e <span class="math inline">\(\mu_{\mathrm{ext}}\)</span> é o coeficiente de extinção em unidades de comprimento inverso. Espalhamento múltiplo, luz parasita e geometria finita podem invalidar essa aproximação. A tensão do módulo não deve ser identificada diretamente com intensidade óptica sem caracterização do ganho e do deslocamento eletrônico.</p>
+</section>
+<section id="digitalização-e-escala-relativa" class="level2" data-number="13.2">
+<h2 data-number="13.2" class="anchored" data-anchor-id="digitalização-e-escala-relativa"><span class="header-section-number">13.2</span> Digitalização e escala relativa</h2>
+<p>O ADC de 10 bits do Nano fornece códigos de 0 a 1023. Para a referência nominal de 5 V, a resolução ideal é aproximadamente <span class="math inline">\(5/1024=4{,}88\)</span> mV por código. A conversão adotada para visualização é a aproximação de extremos</p>
+<p><span id="eq-jsturb-adc"><span class="math display">\[
+\widehat V=V_{\mathrm{ref}}\frac{D}{1023}.
+\tag{13.3}\]</span></span></p>
+<p>O firmware transmite a média de 32 leituras a cada 250 ms. A tensão de referência deve ser medida sob carga e informada no painel. A escala relativa utiliza as tensões médias <span class="math inline">\(V_c\)</span> e <span class="math inline">\(V_t\)</span> de uma referência clara e de uma suspensão turva, respectivamente:</p>
+<p><span id="eq-jsturb-index"><span class="math display">\[
+J=100\frac{V-V_c}{V_t-V_c}.
+\tag{13.4}\]</span></span></p>
+<p>A escala vale 0% e 100% nessas duas referências; valores externos não são truncados. Não representa porcentagem de sólidos, transmitância nem NTU. A calibração pode ser realizada independentemente do sentido da resposta do módulo. Para expressar resultados em unidades de turbidez é necessária calibração com padrões adequados, caracterização da geometria e validação contra método de referência; este protótipo não é um nefelômetro certificado.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+MONTAGEM <img src="../figuras/icons/folha_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Componente</th>
+<th>Especificação</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Microcontrolador</td>
+<td>Arduino Nano clássico, ATmega328P, 5 V</td>
+</tr>
+<tr class="even">
+<td>Sensor</td>
+<td>Sonda óptica de turbidez e módulo condicionador</td>
+</tr>
+<tr class="odd">
+<td>Alimentação</td>
+<td>USB 5 V</td>
+</tr>
+<tr class="even">
+<td>Outros</td>
+<td>Protoboard, jumpers, recipientes, água e suspensão</td>
+</tr>
+</tbody>
+</table>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Terminal funcional do módulo</th>
+<th>Conexão</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>VCC (se especificado para 5 V)</td>
+<td>5V do Nano</td>
+</tr>
+<tr class="even">
+<td>GND</td>
+<td>GND do Nano</td>
+</tr>
+<tr class="odd">
+<td>AO ou saída A/D em modo analógico</td>
+<td>A0 do Nano</td>
+</tr>
+<tr class="even">
+<td>DO, se existente</td>
+<td>Não conectado</td>
+</tr>
+</tbody>
+</table>
+<p>Conecte a sonda ao condicionador conforme as inscrições e documentação da variante adquirida. A fotografia mostra somente o verso da placa Sensor v1.1; a ordem física dos terminais e as cores dos fios não foram confirmadas. Não energize até identificar os pinos. Confira a tensão de saída com multímetro antes de ligá-la ao A0: deve permanecer entre GND e a alimentação efetiva do Nano. O SEN0189 é um exemplo de módulo semelhante com saída especificada de 0 a 4,5 V, mas não foi confirmada a identidade do exemplar fotografado. Não mergulhe o conector ou partes não seladas.</p>
+<div id="fig-jsturb-circ" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsturb-circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsturb/circuit/jsturb_circ.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsturb-circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;13.1: Esquema de ligações elétricas para o JSTurb em Arduino.
+</figcaption>
+</figure>
+</div>
+<section id="sketch" class="level2" data-number="13.3">
+<h2 data-number="13.3" class="anchored" data-anchor-id="sketch"><span class="header-section-number">13.3</span> Sketch</h2>
+<p>Selecione Arduino Nano e o processador correspondente no Arduino IDE. Use 115200 baud. O protocolo é CSV com duas colunas: tempo em segundos e média do ADC.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>JSTurb.ino</strong></pre>
+</div>
+<div class="sourceCode" id="cb1" data-filename="JSTurb.ino"><pre class="sourceCode cpp code-with-copy"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> byte PINO <span class="op">=</span> A0<span class="op">;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> byte N <span class="op">=</span> <span class="dv">32</span><span class="op">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">unsigned</span> <span class="dt">long</span> INTERVALO <span class="op">=</span> <span class="dv">250</span><span class="op">;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span> <span class="dt">long</span> anterior <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setup<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>begin<span class="op">(</span><span class="dv">115200</span><span class="op">);</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  analogReference<span class="op">(</span>DEFAULT<span class="op">);</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span><span class="st">"t,adc"</span><span class="op">);</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">unsigned</span> <span class="dt">long</span> agora <span class="op">=</span> millis<span class="op">();</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(</span>agora <span class="op">-</span> anterior <span class="op">&lt;</span> INTERVALO<span class="op">)</span> <span class="cf">return</span><span class="op">;</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  anterior <span class="op">=</span> agora<span class="op">;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="dt">unsigned</span> <span class="dt">long</span> soma <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> <span class="op">(</span>byte i<span class="op">=</span><span class="dv">0</span><span class="op">;</span> i<span class="op">&lt;</span>N<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span> soma <span class="op">+=</span> analogRead<span class="op">(</span>PINO<span class="op">);</span> delay<span class="op">(</span><span class="dv">2</span><span class="op">);</span> <span class="op">}</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>print<span class="op">(</span>agora <span class="op">/</span> <span class="fl">1000.0</span><span class="op">,</span> <span class="dv">3</span><span class="op">);</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span>soma <span class="op">/</span> <span class="dt">float</span><span class="op">(</span>N<span class="op">),</span> <span class="dv">3</span><span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>A montagem do protótipo para quantificação de turbidez em amostras é dada na <a href="#fig-jsturb_mont" class="quarto-xref">Figura&nbsp;<span>13.2</span></a>.</p>
+<div id="fig-jsturb_mont" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsturb_mont-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsturb/fotos/jsturb_mont.jpeg" class="img-fluid figure-img" style="width:55.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsturb_mont-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;13.2: Montagem do protótipo para JSturb com módulo e sensor V1.1. Para os ensaios, basta um pouco de água e de leite.
+</figcaption>
+</figure>
+</div>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+EXPERIMENTO <img src="../figuras/icons/flor_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="operação-do-painel-jsplotly" class="level2" data-number="13.4">
+<h2 data-number="13.4" class="anchored" data-anchor-id="operação-do-painel-jsplotly"><span class="header-section-number">13.4</span> Operação do painel JSPlotly</h2>
+<p>Carregue <a href="../apps/JSTurb.js">JSTurb</a> no Ace e pressione <em>Add</em>. Em navegador compatível com Web Serial, servido por HTTPS ou localhost, feche o monitor serial, pressione <em>Conectar USB</em> e selecione a porta. O gráfico começa automaticamente. Informe a Vref medida. O primeiro gráfico apresenta a tensão estimada; o segundo apresenta o índice após calibração. O painel calcula média e desvio-padrão amostral das últimas 20 aquisições, exporta CSV e um relatório HTML com imagens dos gráficos e dados. O gráfico exibe até 1000 registros e o armazenamento mantém até 20000 registros recentes. Limpar remove os registros, preservando a calibração.</p>
+</section>
+<section id="calibração-instrumental" class="level2" data-number="13.5">
+<h2 data-number="13.5" class="anchored" data-anchor-id="calibração-instrumental"><span class="header-section-number">13.5</span> Calibração instrumental</h2>
+<p>A passagem do ar para a água modifica as condições de propagação da luz entre o emissor e o fotodetector, particularmente devido à mudança do índice de refração do meio. Isso pode alterar a reflexão nas interfaces ópticas, o acoplamento luminoso e a quantidade de radiação que chega ao detector. Portanto, o ar não deve ser utilizado como referência de turbidez zero. A referência adequada para o experimento é a água destilada, mantendo a geometria e a profundidade de imersão constantes.</p>
+<p>Com água clara, aguarde estabilização e pressione <em>Capturar clara</em>. Substitua pela suspensão de referência, mantendo a geometria e a temperatura; aguarde pelo menos 20 novas aquisições e pressione <em>Capturar turva</em>. Pressione <em>Aplicar = Add</em>. O índice é recalculado também para os registros anteriores, usando a mesma calibração. Registre as duas referências e a Vref no caderno de laboratório. Evite saturação do ADC e referências pouco separadas.</p>
+<!-- ## Resultados
+
+Resposta instrumental do JSTurb durante a transferência da sonda óptica do ar para a água destilada. Observa-se um aumento da tensão estimada de aproximadamente 1,98 V para 2,341 V, seguido de estabilização do sinal, com desvio-padrão de 0,5 mV nas últimas 20 leituras. A variação observada evidencia a influência das propriedades ópticas do meio sobre a resposta do sensor, justificando a utilização da água destilada, e não do ar, como referência para a calibração relativa da turbidez. -->
+</section>
+<section id="experimento-1-diluições-sucessivas" class="level2" data-number="13.6">
+<h2 data-number="13.6" class="anchored" data-anchor-id="experimento-1-diluições-sucessivas"><span class="header-section-number">13.6</span> Experimento 1 — Diluições sucessivas</h2>
+<p>Prepare uma suspensão diluída de leite em água como referência turva e faça diluições volumétricas com a mesma água. Para cada mistura, registre a fração de suspensão original <span class="math inline">\(f=V_{\mathrm{estoque}}/V_{\mathrm{final}}\)</span> e a média de tensão. Mantenha a geometria e controle bolhas. Construa um gráfico de tensão ou índice em função de <span class="math inline">\(f\)</span>, investigue a faixa aproximadamente linear e verifique uma diluição intermediária independente. A suspensão de leite é apenas um material didático, não um padrão de NTU.</p>
+</section>
+<section id="experimento-2-sedimentação" class="level2" data-number="13.7">
+<h2 data-number="13.7" class="anchored" data-anchor-id="experimento-2-sedimentação"><span class="header-section-number">13.7</span> Experimento 2 — Sedimentação</h2>
+<p>Prepare uma suspensão diluída de argila, homogeneíze e mantenha o sensor fixo, sem contato com o fundo. Inicie a aquisição e acompanhe a resposta durante a sedimentação. Exporte os dados e compare diferentes intervalos temporais. Um modelo empírico possível é</p>
+<p><span id="eq-jsturb-sed"><span class="math display">\[
+J(t)=J_\infty+(J_0-J_\infty)e^{-t/\tau_s}.
+\tag{13.5}\]</span></span></p>
+<p>O parâmetro <span class="math inline">\(\tau_s\)</span> é uma constante de tempo aparente; o modelo não é uma lei universal de sedimentação. Evite interpretar alterações da resposta como concentração absoluta sem calibração específica.</p>
+</section>
+<section id="experimento-3-repetibilidade" class="level2" data-number="13.8">
+<h2 data-number="13.8" class="anchored" data-anchor-id="experimento-3-repetibilidade"><span class="header-section-number">13.8</span> Experimento 3 — Repetibilidade</h2>
+<p>Retire, enxágue e reposicione a sonda na mesma amostra em cinco ensaios. Compare as médias de cada ensaio e sua dispersão. Diferencie ruído de curto prazo de variabilidade de reposicionamento. Registre iluminação, temperatura e presença de bolhas.</p>
+</section>
+<section id="resultados-experimentais-adições-sucessivas-de-leite" class="level2" data-number="13.9">
+<h2 data-number="13.9" class="anchored" data-anchor-id="resultados-experimentais-adições-sucessivas-de-leite"><span class="header-section-number">13.9</span> Resultados experimentais: adições sucessivas de leite</h2>
+<p>Na <a href="#fig-jsturb_leite" class="quarto-xref">Figura&nbsp;<span>13.3</span></a>, a sonda inicialmente em contato com o ar apresenta tensão próxima de 2,29 V. Após a imersão em água destilada, o sinal se estabiliza em torno de 2,55 V, permitindo a captura da referência clara. A primeira adição de 1 mL de leite, aproximadamente aos 125 s, reduz a tensão para cerca de 2,27 V, constituindo a referência turva. As adições seguintes, próximas de 164 e 201 s, produzem novos patamares em torno de 2,07 e 1,864 V, respectivamente. Os transientes durante a manipulação podem decorrer da movimentação da sonda, da mistura e de bolhas; suas causas não foram isoladas experimentalmente.</p>
+<div id="fig-jsturb_leite" class="quarto-layout-panel">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsturb_leite-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell-subref quarto-layout-cell" data-ref-parent="fig-jsturb_leite" style="flex-basis: 100.0%;justify-content: flex-start;">
+<div id="fig-jsturb_res" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-subfloat-fig figure">
+<div aria-describedby="fig-jsturb_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsturb/result/jsturb_res.png" class="img-fluid figure-img" style="width:100.0%" data-ref-parent="fig-jsturb_leite">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-subfloat-caption quarto-subfloat-fig" id="fig-jsturb_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+(a) JSturb em operação, com sonda turbidimétrica imersa em água.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell-subref quarto-layout-cell" data-ref-parent="fig-jsturb_leite" style="flex-basis: 100.0%;justify-content: flex-start;">
+<div id="fig-jsturb_res2" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-subfloat-fig figure">
+<div aria-describedby="fig-jsturb_res2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsturb/result/jsturb_res2.png" class="img-fluid figure-img" style="width:100.0%" data-ref-parent="fig-jsturb_leite">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-subfloat-caption quarto-subfloat-fig" id="fig-jsturb_res2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+(b) Calibração com 1 ml de leite adicionado à água, e adições sucessivas da mesma quantidade da suspensão.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsturb_leite-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;13.3: Ensaio de calibração para JSturb (A) e adições sucessivas de leite (B) para demonstrar a resposta turbidimétrica quantitativa do protótipo. A reposta em (B) representa o índice relativo de turbidez durante as adições sucessivas de 1 mL de leite.
+</figcaption>
+</figure>
+</div>
+<p>A diminuição progressiva da tensão é consistente com a atenuação da radiação transmitida pela dispersão coloidal do leite, que contém, entre outros constituintes, glóbulos de gordura e micelas de caseína. Os patamares evidenciam a capacidade de discriminar as condições experimentais. A última captura apresenta média de 1,864 V e desvio-padrão de 0,0010 V nas últimas 20 leituras processadas. Essa dispersão de curto prazo não equivale à exatidão nem à resolução do instrumento. A diferença entre os degraus sugere investigar a linearidade, sem permitir concluir sobre ela sem replicatas e controle dos volumes. O volume inicial de água não foi informado; portanto, os valores de 1, 2 e 3 mL representam volumes acumulados de leite, não concentrações.</p>
+<section id="a-matemática-por-trás-do-botão-aplicar" class="level3" data-number="13.9.1">
+<h3 data-number="13.9.1" class="anchored" data-anchor-id="a-matemática-por-trás-do-botão-aplicar"><span class="header-section-number">13.9.1</span> A matemática por trás do botão Aplicar</h3>
+<p>Os botões <em>Capturar clara</em> e <em>Capturar turva</em> calculam a média das últimas 20 leituras e armazenam as tensões de referência <span class="math inline">\(V_c\)</span> e <span class="math inline">\(V_t\)</span>. O botão <em>Aplicar = Add</em> ativa a transformação afim da <a href="#eq-jsturb-index" class="quarto-xref">Equação&nbsp;<span>13.4</span></a>, tanto para os dados armazenados quanto para as novas leituras. Neste ensaio, <span class="math inline">\(V_c=2{,}54748\)</span> V e <span class="math inline">\(V_t=2{,}27028\)</span> V, com diferença de <span class="math inline">\(0{,}27720\)</span> V. Assim,</p>
+<p><span id="eq-jsturb-index-exp"><span class="math display">\[
+J(V)=100\frac{2{,}54748-V}{0{,}27720}.
+\tag{13.6}\]</span></span></p>
+<p>Para a última tensão média indicada, <span class="math inline">\(V=1{,}864\)</span> V, obtém-se <span class="math inline">\(J\approx246{,}57\%\)</span>. Para o patamar intermediário estimado em 2,07 V, obtém-se aproximadamente 172,25%. A sensibilidade da transformação matemática é</p>
+<p><span id="eq-jsturb-index-gain"><span class="math display">\[
+\frac{dJ}{dV}=-\frac{100}{0{,}27720}\approx -360{,}75\;\mathrm{p.p.\,V^{-1}}.
+\tag{13.7}\]</span></span></p>
+<p>Esse coeficiente é o ganho da conversão de escala, não a sensibilidade analítica em função da concentração. A dispersão de 1 mV corresponde, nessa transformação, a aproximadamente 0,36 ponto percentual. A escala não é limitada a 0–100%: a referência turva é arbitrária e as adições posteriores extrapolam sua resposta. O índice não representa porcentagem de leite, perda percentual de intensidade luminosa nem turbidez em NTU. O valor obtido no ar também não representa turbidez da água: a mudança de meio altera as interfaces ópticas.</p>
+</section>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+APROFUNDANDO…
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="metrologia" class="level2" data-number="13.10">
+<h2 data-number="13.10" class="anchored" data-anchor-id="metrologia"><span class="header-section-number">13.10</span> Metrologia</h2>
+<p>A sensibilidade instrumental pode ser estimada pela inclinação <span class="math inline">\(S=\Delta V/\Delta f\)</span> em uma faixa de diluições. A resolução nominal do ADC não equivale à resolução em turbidez, pois a conversão depende da sensibilidade e do ruído. A repetibilidade avalia a dispersão sob condições definidas, não a exatidão em relação a um método de referência.</p>
+</section>
+<section id="processamento-digital" class="level2" data-number="13.11">
+<h2 data-number="13.11" class="anchored" data-anchor-id="processamento-digital"><span class="header-section-number">13.11</span> Processamento digital</h2>
+<p>O sketch utiliza uma média em bloco de 32 amostras. Para ruídos independentes de variância igual, o desvio-padrão da média é <span class="math inline">\(\sigma/\sqrt{32}\)</span>; ruídos correlacionados podem não seguir essa redução. A taxa nominal de saída de 4 Hz implica frequência de Nyquist de 2 Hz para a série transmitida. A média em bloco não assegura rejeição de todas as frequências que podem gerar aliasing.</p>
+</section>
+<section id="instrumentação-óptica-e-fototransistor" class="level2" data-number="13.12">
+<h2 data-number="13.12" class="anchored" data-anchor-id="instrumentação-óptica-e-fototransistor"><span class="header-section-number">13.12</span> Instrumentação óptica e fototransistor</h2>
+<p>O fato de não haver contato elétrico direto entre o elemento fotossensível e a solução é uma das características mais interessantes da instrumentação óptica. Embora as superfícies externas da sonda estejam em contato com a amostra, seus elementos optoeletrônicos permanecem isolados. O mesmo princípio geral está presente em inúmeras outras técnicas científicas: espectrofotometria, fluorimetria, nefelometria, fotometria de chama e até na fotopletismografia explorada no <em>JSPulse</em>.</p>
+<p>Diferentemente do eletrodo de pH, cuja membrana estabelece uma interface físico-química com a solução, uma sonda óptica pode investigar o meio por meio da radiação que o atravessa. A parte selada da sonda fica em contato com a água, mas os componentes eletrônicos podem permanecer isolados dela. Em uma geometria de transmissão, um emissor luminoso, frequentemente um LED infravermelho, lança radiação através de uma janela transparente e do espaço ocupado pela amostra. Outra janela permite que uma fração dessa radiação alcance o fotodetector. As partículas do leite espalham a luz em várias direções; parte da radiação deixa de alcançar o detector. A absorção, as reflexões e a geometria também podem contribuir para a resposta observada.</p>
+<section id="como-o-fototransistor-transforma-luz-em-corrente" class="level3 unnumbered">
+<h3 class="unnumbered anchored" data-anchor-id="como-o-fototransistor-transforma-luz-em-corrente">Como o fototransistor transforma luz em corrente ?</h3>
+<div id="fig-jsturb_fototrans" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsturb_fototrans-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsturb/circuit/jsturb_fototrans.png" class="img-fluid figure-img" style="width:45.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsturb_fototrans-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;13.4: Representação de um fototransistor com resistor de carga no emissor.
+</figcaption>
+</figure>
+</div>
+<p>Em um fototransistor bipolar (<a href="#fig-jsturb_fototrans" class="quarto-xref">Figura&nbsp;<span>13.4</span></a>), os fótons absorvidos na região fotossensível geram pares elétron-lacuna, produzindo uma fotocorrente que atua como uma corrente de base. A ação transistor amplifica essa corrente. Em um modelo simplificado, dentro da região ativa e para comprimento de onda e temperatura fixos:</p>
+<p><span id="eq-jsturb-fototransistor"><span class="math display">\[
+I_C\approx I_{\mathrm{esc}}+\beta\mathcal{R}_\lambda P_{\mathrm{det}},
+\tag{13.8}\]</span></span></p>
+<p>Em que <span class="math inline">\(I_C\)</span> é a corrente de coletor, <span class="math inline">\(I_{\mathrm{esc}}\)</span> é a corrente no escuro, <span class="math inline">\(\beta\)</span> é um ganho efetivo de corrente, <span class="math inline">\(\mathcal{R}_\lambda\)</span> é a responsividade primária (A/W) e <span class="math inline">\(P_{\mathrm{det}}\)</span> é a potência óptica incidente no detector (W). A expressão é ilustrativa e não descreve saturação ou todas as não linearidades do dispositivo. Uma resistência de carga converte corrente em tensão: em uma topologia com leitura no emissor, <span class="math inline">\(V_E=R_E I_E\)</span>; em uma topologia com resistência no coletor, <span class="math inline">\(V_C=V_{CC}-R_C I_C\)</span>. O condicionador pode introduzir ganho, inversão e deslocamento. Por isso, o sentido da resposta depende do circuito; no JSTurb, a tensão diminuiu com as adições de leite (<a href="#fig-jsturb_mech" class="quarto-xref">Figura&nbsp;<span>13.5</span></a>). O esquema interno e o tipo exato de fotodetector da unidade utilizada não foram confirmados, de modo que o fototransistor é apresentado como modelo didático de transdução, não como identificação comprovada do componente.</p>
+<div id="fig-jsturb_mech" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsturb_mech-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsturb/circuit/jsturb_mech.png" class="img-fluid figure-img" style="width:60.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsturb_mech-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;13.5: Modelo funcional de uma sonda turbidimétrica de transmissão. As janelas transparentes isolam os componentes eletrônicos da solução. Os raios vermelhos são representações didáticas da radiação.
+</figcaption>
+</figure>
+</div>
+<p><em>A cadeia instrumental compreende emissão, interação óptica com a amostra, fotodetecção, conversão corrente-tensão, condicionamento, digitalização pelo ADC do Arduino, transmissão Web Serial e conversão matemática no JSPlotly</em>. O mensurando é a turbidez de interesse, enquanto o detector responde diretamente à potência óptica recebida. O Arduino mede uma tensão e o software calcula um índice relativo. Assim, a informação da amostra chega ao sistema eletrônico por meio da luz, sem exigir contato elétrico entre os elementos optoeletrônicos e a solução. Manter profundidade, geometria, iluminação externa e limpeza das janelas constantes é essencial para comparar as medidas.</p>
+<p>Em síntese, as diferentes grandezas envolvidas no JSTurb são:</p>
+<ul>
+<li>Mensurando de interesse: turbidez da amostra.</li>
+<li>Grandeza diretamente detectada: potência óptica incidente sobre o fotodetector.</li>
+<li>Grandeza elétrica adquirida: tensão de saída do condicionador.</li>
+<li>Grandeza digital: código ADC.</li>
+<li>Resultado instrumental: índice relativo calculado pelo JSPlotly.</li>
+</ul>
+</section>
+</section>
+</div>
+</div>
+<!-- ::: {.callout-tip title="Uso de multímetro"}
+Meça a alimentação entre 5V e GND e a saída AO em relação ao GND, antes e depois de introduzir a sonda nas referências. Compare a leitura do multímetro com a média do painel. Não use a escala de corrente em paralelo com a saída.
+:::
+
+::: {.callout-tip title="Uso de osciloscópio"}
+Com o circuito alimentado por USB, conecte a referência da ponta ao GND comum e observe AO em acoplamento DC. Compare o nível contínuo, o ruído e o transitório quando a amostra é substituída. Utilize a configuração de atenuação correta e não conecte a garra de terra a um ponto de potencial diferente do GND.
+::: -->
+<section id="referências" class="level2" data-number="13.13">
+<h2 data-number="13.13" class="anchored" data-anchor-id="referências"><span class="header-section-number">13.13</span> Referências</h2>
+<ul>
+<li>DFRobot. <a href="https://wiki.dfrobot.com/sen0189">Gravity: Analog Turbidity Sensor, SEN0189</a>. Referência de um módulo semelhante, não identificação do exemplar.</li>
+<li>US EPA. <a href="https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P1017IZ4.TXT">Method 180.1: Determination of Turbidity by Nephelometry</a>, 1993.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../capitulos/jsph.html" class="pagination-link" aria-label="JSpH: medidas de pH com leitura remota (IoT)">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../capitulos/jsvolt.html" class="pagination-link" aria-label="JSVolt: voltimetria digital e instrumentação virtual">
+        <span class="nav-page-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

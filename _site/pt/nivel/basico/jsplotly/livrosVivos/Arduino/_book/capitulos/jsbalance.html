@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.22">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>10&nbsp; JSBalance: massa e força com célula de carga e HX711 – Arduino e JSPlotly</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../capitulos/jscond.html" rel="next">
+<link href="../capitulos/jslume.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7b4406b7675125bc2ba204020e191172.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-a6de7af39d0256c7bcc1e0790152b0fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../capitulos/jsbalance.html"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Arduino e JSPlotly</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Apresentação</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../preparacao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Preparação: Arduino, JSPlotly e segurança</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsblink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsldr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsdist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsmotion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">JSMotion: aceleração e inclinação com MPU6050</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsservo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jspulse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jslume.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsbalance.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jscond.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsturb.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsvolt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsamp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsplink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../apendice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+        
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+CONTEXTO <img src="../figuras/icons/tronco_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>JSBalance</strong> é formado por um Arduino (Nano), célula de carga de 1 kg, conversor HX711 e painel JSPlotly. Permite medir massa por calibração e calcular a força peso, explorando sensores extensométricos, conversão analógico-digital e incerteza experimental. Assim, JSBalance se apresenta com um protótipo de instrumentação científica voltada à medida de massas sob ação da força gravitacional.</p>
+<p><strong>Depois de explorar, você consegue:</strong></p>
+<ul>
+<li>relacionar força e deformação;</li>
+<li>explicar a <em>ponte de Wheatstone</em>;</li>
+<li>realizar tara e calibração com massa conhecida;</li>
+<li>construir gráficos de massa e força no tempo;</li>
+<li>avaliar parâmetros de instrumentação científica, como ruído, histerese e repetibilidade.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+FUNDAMENTOS <img src="../figuras/icons/ramo_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="da-força-ao-sinal-elétrico" class="level2" data-number="10.1">
+<h2 data-number="10.1" class="anchored" data-anchor-id="da-força-ao-sinal-elétrico"><span class="header-section-number">10.1</span> Da força ao sinal elétrico</h2>
+<p>A célula de carga é um elemento metálico deformável com extensômetros resistivos (<em>strain gauges</em>). Em pequenas deformações, a variação relativa de resistência é aproximadamente proporcional à deformação longitudinal:</p>
+<p><span id="eq-jsbalance-strain"><span class="math display">\[
+\frac{\Delta R}{R}=GF\,\varepsilon,
+\tag{10.1}\]</span></span></p>
+<p>em que <span class="math inline">\(GF\)</span> é o fator de sensibilidade do extensômetro e <span class="math inline">\(\varepsilon=\Delta L/L\)</span> é a deformação relativa. Os extensômetros integram tipicamente uma <strong>ponte de Wheatstone</strong>, cuja tensão diferencial, para pequenas deformações, é proporcional à força aplicada:</p>
+<p><span id="eq-jsbalance-ponte"><span class="math display">\[
+V_{\mathrm{out}}\approx S\,V_{\mathrm{exc}}\frac{F}{F_{\mathrm{nom}}},
+\tag{10.2}\]</span></span></p>
+<p>em que <span class="math inline">\(S\)</span> é a sensibilidade nominal da célula (V/V), <span class="math inline">\(V_{\mathrm{exc}}\)</span> é a tensão de excitação e <span class="math inline">\(F_{\mathrm{nom}}\)</span> corresponde à força nominal. A relação é uma aproximação; o sinal depende da geometria, do sentido da carga e do circuito de ponte. O <strong>HX711</strong> amplifica o pequeno sinal diferencial e o converte em contagens digitais com resolução nominal de 24 bits, que <em>não equivale a 24 bits de resolução efetiva</em>.</p>
+</section>
+<section id="repetibilidade-e-incerteza" class="level2" data-number="10.2">
+<h2 data-number="10.2" class="anchored" data-anchor-id="repetibilidade-e-incerteza"><span class="header-section-number">10.2</span> Repetibilidade e incerteza</h2>
+<p>Para <span class="math inline">\(n\)</span> leituras de uma massa constante, a dispersão pode ser estimada pelo desvio-padrão amostral:</p>
+<p><span id="eq-jsbalance-desvio"><span class="math display">\[
+s_m=\sqrt{\frac{\sum_{i=1}^{n}(m_i-\overline m)^2}{n-1}}.
+\tag{10.3}\]</span></span></p>
+<p>A precisão observada depende também de fixação, vibração, temperatura, fonte elétrica e padrão de calibração. O limite de 1 kg é a <em>capacidade nominal da célula</em>, não uma garantia de exatidão de 1 g ou 0,01 g.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+MONTAGEM <img src="../figuras/icons/folha_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="materiais" class="level2" data-number="10.3">
+<h2 data-number="10.3" class="anchored" data-anchor-id="materiais"><span class="header-section-number">10.3</span> Materiais</h2>
+<ul>
+<li>Arduino Nano clássico, cabo USB de dados e protoboard;</li>
+<li>célula de carga tipo barra de <em>1 kg</em>, módulo <em>HX711</em> e fios jumper;</li>
+<li>suporte rígido para fixar uma extremidade da barra e plataforma para aplicar a carga na outra;</li>
+<li>massas conhecidas para calibração; Arduino IDE com biblioteca <em>HX711 (Bogde)</em>.</li>
+</ul>
+</section>
+<section id="ligações-elétricas" class="level2" data-number="10.4">
+<h2 data-number="10.4" class="anchored" data-anchor-id="ligações-elétricas"><span class="header-section-number">10.4</span> Ligações elétricas</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">HX711</th>
+<th style="text-align: left;">Arduino Nano</th>
+<th style="text-align: left;">Função</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>VCC</code></td>
+<td style="text-align: left;"><code>5V</code></td>
+<td style="text-align: left;">Alimentação do módulo, se compatível</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>GND</code></td>
+<td style="text-align: left;"><code>GND</code></td>
+<td style="text-align: left;">Referência comum</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>DT</code> / <code>DOUT</code></td>
+<td style="text-align: left;"><code>D3</code></td>
+<td style="text-align: left;">Dados</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>SCK</code> / <code>CLK</code></td>
+<td style="text-align: left;"><code>D2</code></td>
+<td style="text-align: left;">Relógio</td>
+</tr>
+</tbody>
+</table>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Célula (cores usuais)</th>
+<th style="text-align: left;">HX711</th>
+<th style="text-align: left;">Função</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Vermelho</td>
+<td style="text-align: left;"><code>E+</code></td>
+<td style="text-align: left;">Excitação positiva</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Preto</td>
+<td style="text-align: left;"><code>E-</code></td>
+<td style="text-align: left;">Excitação negativa</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Verde</td>
+<td style="text-align: left;"><code>A+</code></td>
+<td style="text-align: left;">Sinal positivo</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Branco</td>
+<td style="text-align: left;"><code>A-</code></td>
+<td style="text-align: left;">Sinal negativo</td>
+</tr>
+</tbody>
+</table>
+<p><em>OBS:</em> cores de fios e marcações dos terminais podem variar conforme o fabricante. Verifique a documentação ou identifique a ponte com multímetro antes de conectar. Não confunda a célula de quatro fios com sensores de três fios. Fixe uma extremidade e aplique a carga na extremidade livre conforme a geometria recomendada, sem ultrapassar 1 kg nem provocar torção ou impacto.</p>
+<div id="fig-jsbalance_circ" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsbalance_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsbalance/circuito/jsbalance_circ.png" class="img-fluid figure-img" style="width:95.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsbalance_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;10.1: Esquema para montagem do protótipo de célula de carga para JSBalance. As cores dos fios são usuais, não universais.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sketch" class="level2" data-number="10.5">
+<h2 data-number="10.5" class="anchored" data-anchor-id="sketch"><span class="header-section-number">10.5</span> Sketch</h2>
+<p>Instale a biblioteca <code>HX711</code> no Gerenciador de Bibliotecas da Arduino IDE. O programa transmite <em><code>ms,raw</code></em> a 115200 baud. A tara e a calibração serão feitas no painel JSPlotly, para manter o sketch mínimo.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>jsbalance.ino</strong></pre>
+</div>
+<div class="sourceCode" id="cb1" data-filename="jsbalance.ino"><pre class="sourceCode cpp code-with-copy"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;HX711.h&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>HX711 balanca<span class="op">;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> byte PIN_DT <span class="op">=</span> <span class="dv">3</span><span class="op">;</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> byte PIN_SCK <span class="op">=</span> <span class="dv">2</span><span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">unsigned</span> <span class="dt">long</span> INTERVALO_MS <span class="op">=</span> <span class="dv">100</span><span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span> <span class="dt">long</span> ultimo <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setup<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>begin<span class="op">(</span><span class="dv">115200</span><span class="op">);</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>  balanca<span class="op">.</span>begin<span class="op">(</span>PIN_DT<span class="op">,</span> PIN_SCK<span class="op">);</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span><span class="st">"ms,raw"</span><span class="op">);</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(</span>millis<span class="op">()</span> <span class="op">-</span> ultimo <span class="op">&gt;=</span> INTERVALO_MS <span class="op">&amp;&amp;</span> balanca<span class="op">.</span>is_ready<span class="op">())</span> <span class="op">{</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    ultimo <span class="op">=</span> millis<span class="op">();</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">long</span> raw <span class="op">=</span> balanca<span class="op">.</span>read<span class="op">();</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>print<span class="op">(</span>ultimo<span class="op">);</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>println<span class="op">(</span>raw<span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>A taxa real de atualização depende da configuração física do HX711 (comumente 10 ou 80 amostras/s). O sketch consulta a disponibilidade sem bloquear a execução e não presume que toda consulta produza uma amostra nova.</p>
+<div id="fig-jsbalance_foto0" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsbalance_foto0-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsbalance/fotos/jsbalance_foto0.jpeg" class="img-fluid figure-img" style="width:65.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsbalance_foto0-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;10.2: Protótipo de balança apresentando a montagem do circuito com módulo HX711, Arduino Nano em protoboard e célula de carga de 1 kg base de madeira e com prato de pesagem.
+</figcaption>
+</figure>
+</div>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+EXPERIMENTO <img src="../figuras/icons/flor_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li>Fixe a célula com uma extremidade apoiada e a outra livre, sem ultrapassar a capacidade nominal.</li>
+<li>Confira as conexões conforme <a href="#fig-jsbalance_circ" class="quarto-xref">Figura&nbsp;<span>10.1</span></a> e carregue <code>jsbalance.ino</code>.</li>
+<li>Abra o Monitor Serial a 115200 baud; confirme linhas <code>ms,raw</code>. Feche o Monitor Serial.</li>
+<li>No JSPlotly, carregue <a href="../apps/JSBalance.js">JSBalance</a> e clique <em>Conectar Web Serial</em> (Chrome/Edge com Web Serial).</li>
+<li>Sem carga, aguarde estabilização e clique <em>Tara</em>.</li>
+<li>Coloque uma massa padrão conhecida (por exemplo, 100 g), informe seu valor e clique <em>Calibrar</em>.</li>
+<li>Retire e recoloque a massa, observando o retorno ao zero; aplique massas crescentes e decrescentes (<a href="#fig-jsbalance_foto1" class="quarto-xref">Figura&nbsp;<span>10.3</span></a>)</li>
+<li>Exporte os dados em CSV; faça regressão de contagens versus massa e compare com <a href="#eq-jsbalance-k" class="quarto-xref">Equação&nbsp;<span>10.4</span></a>.</li>
+</ol>
+<div id="fig-jsbalance_foto1" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsbalance_foto1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsbalance/fotos/jsbalance_foto1.jpeg" class="img-fluid figure-img" style="width:65.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsbalance_foto1-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;10.3: Protótipo de balança e registro em tempo real da flutuação de pesagem de uma pilha AA. Observe que a variação de massa registrada no eixo correspondente equivale a cerca de 1 g ao longo de ~50 s.
+</figcaption>
+</figure>
+</div>
+<p>O painel apresentado na <a href="#fig-jsbalance_res2" class="quarto-xref">Figura&nbsp;<span>10.4</span></a> a leitura bruta, a massa calibrada e a força calculada, além de gráficos temporais. A função <em>Simular</em> permite testar o painel sem hardware; os dados simulados não são resultados experimentais.</p>
+<div id="fig-jsbalance_res2" class="quarto-layout-panel">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsbalance_res2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell" style="flex-basis: 75.0%;justify-content: center;">
+<p><img src="../figuras/jsbalance/result/jsbalance_res2.png" class="img-fluid figure-img"></p>
+</div>
+<div class="quarto-layout-cell" style="flex-basis: 25.0%;justify-content: center;">
+<p><img src="../figuras/jsbalance/fotos/jsbalance_foto2.jpeg" class="img-fluid figure-img"></p>
+</div>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsbalance_res2-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;10.4: Painel de JSBalance apresentando a leitura ADC (HX711), a força correlata (N) e a substituição do calibrador (uma pilha AA; 23 g) por um porta pilhas AA contendo 4 unidades (104 g; foto).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+SUGESTÃO
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><p><em>Linearidade:</em> use cinco massas conhecidas, ajuste <span class="math inline">\(C=a+bm\)</span> e compare <span class="math inline">\(b\)</span> com a calibração de dois pontos.</p></li>
+<li><p><em>Histerese:</em> compare leituras para a mesma massa durante carga crescente e decrescente.</p></li>
+<li><p><em>Ruído:</em> calcule <span class="math inline">\(s_m\)</span> para 30 leituras em repouso, usando <a href="#eq-jsbalance-desvio" class="quarto-xref">Equação&nbsp;<span>10.3</span></a>.</p></li>
+<li><p><em>Dinâmica:</em> adicione e retire a massa rapidamente e discuta vibrações e tempo de estabilização.</p></li>
+<li><p><em>Força:</em> converta massas de 50, 100, 200 e 500 g em newtons pela <a href="#eq-jsbalance-forca" class="quarto-xref">Equação&nbsp;<span>10.6</span></a>.</p>
+<p><em>OBS: linearidade, histerese e ruído constituem parâmetros convencionais para caracterização de instrumentos científicos</em>.</p></li>
+</ol>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+APROFUNDANDO…
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Uma célula de carga mede a deformação produzida por uma força aplicada, não a massa diretamente. A massa é inferida por calibração sob gravidade conhecida. Mudanças de orientação, posição de aplicação, temperatura ou fixação podem alterar o resultado. A leitura de força peso em newtons pressupõe que a carga esteja estática ou quase estática; acelerações e impactos geram forças adicionais.</p>
+<p>O HX711 não fornece diretamente gramas: fornece contagens digitais. Por isso, <strong>a calibração experimental é parte do instrumento</strong>, não um detalhe de programação. Uma calibração multiponto e sua regressão permitem verificar se a hipótese de linearidade é adequada ao conjunto célula–montagem–eletrônica.</p>
+<section id="calibração-e-tara" class="level2" data-number="10.6">
+<h2 data-number="10.6" class="anchored" data-anchor-id="calibração-e-tara"><span class="header-section-number">10.6</span> Calibração e tara</h2>
+<p>Para uma calibração de dois pontos, com contagem em vazio <span class="math inline">\(C_0\)</span> e contagem <span class="math inline">\(C_{\mathrm{ref}}\)</span> sob uma massa padrão <span class="math inline">\(m_{\mathrm{ref}}\)</span> (g), obtém-se:</p>
+<p><span id="eq-jsbalance-k"><span class="math display">\[
+k=\frac{C_{\mathrm{ref}}-C_0}{m_{\mathrm{ref}}},
+\tag{10.4}\]</span></span></p>
+<p><span id="eq-jsbalance-massa"><span class="math display">\[
+m=\frac{C-C_0}{k}.
+\tag{10.5}\]</span></span></p>
+<p>A constante <span class="math inline">\(k\)</span> tem unidades de contagens/g e pode ser negativa, conforme a orientação da célula. A <em>tara</em> consiste em determinar <span class="math inline">\(C_0\)</span> com o suporte instalado, porém sem a carga a medir. A força peso associada à massa estimada é:</p>
+<p><span id="eq-jsbalance-forca"><span class="math display">\[
+F=\frac{m\,(\mathrm{g})}{1000}\,g,
+\tag{10.6}\]</span></span></p>
+<p>com <span class="math inline">\(g\approx9{,}80665\,\mathrm{m\,s^{-2}}\)</span> como valor convencional de referência. Exemplo: 200 g correspondem a aproximadamente 1,9613 N.</p>
+<section id="calibração-alternativa-com-duas-massas-quaisquer" class="level3" data-number="10.6.1">
+<h3 data-number="10.6.1" class="anchored" data-anchor-id="calibração-alternativa-com-duas-massas-quaisquer"><span class="header-section-number">10.6.1</span> Calibração alternativa com duas massas quaisquer</h3>
+<p>A versão atual do painel permite registrar duas massas conhecidas <span class="math inline">\(m_1\)</span> e <span class="math inline">\(m_2\)</span> e as respectivas médias de contagens <span class="math inline">\(C_1\)</span> e <span class="math inline">\(C_2\)</span>, mesmo quando <em>nenhuma delas é zero</em>. A reta de calibração pode ser escrita como <span class="math inline">\(C=a m+b\)</span>, em que:</p>
+<p><span id="eq-jsbalance-cal2-a"><span class="math display">\[
+a=\frac{C_2-C_1}{m_2-m_1},
+\tag{10.7}\]</span></span></p>
+<p><span id="eq-jsbalance-cal2-b"><span class="math display">\[
+b=C_1-a m_1,\qquad m=\frac{C-b}{a}.
+\tag{10.8}\]</span></span></p>
+<p>A sensibilidade <span class="math inline">\(a\)</span> pode ter sinal negativo: isso depende da orientação da força e da polaridade das conexões.</p>
+<p><em>Exemplo de bancada:</em> capture o ponto 1 sem carga (0 g) e o ponto 2 com uma pilha de aproximadamente 23 g, desde que a massa real da pilha tenha sido determinada por uma balança de referência. Alternativamente, duas massas não nulas também definem a reta. Usar duas massas melhora a determinação da relação linear, mas não demonstra, por si só, a linearidade em toda a faixa: para isso, meça massas intermediárias.</p>
+</section>
+</section>
+<section id="ponte-de-wheatstone-definição-e-princípio-de-funcionamento" class="level2" data-number="10.7">
+<h2 data-number="10.7" class="anchored" data-anchor-id="ponte-de-wheatstone-definição-e-princípio-de-funcionamento"><span class="header-section-number">10.7</span> Ponte de Wheatstone: definição e princípio de funcionamento</h2>
+<p>A <strong>ponte de Wheatstone</strong> é um circuito com quatro resistências organizadas em dois divisores de tensão (<a href="#fig-jsbalance_wheatstone" class="quarto-xref">Figura&nbsp;<span>10.5</span></a>). Aplica-se uma tensão de <em>excitação</em>, <span class="math inline">\(V_{\mathrm{exc}}\)</span>, entre os terminais superior e inferior; a diferença de potencial entre os pontos médios constitui a <em>saída diferencial</em>, <span class="math inline">\(V_{\mathrm{out}}\)</span>. A ponte é especialmente adequada para detectar alterações muito pequenas de resistência, que seriam difíceis de observar por uma medida direta.</p>
+<div id="fig-jsbalance_wheatstone" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsbalance_wheatstone-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsbalance/circuito/jsbalance_wheatstone.png" class="img-fluid figure-img" style="width:95.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsbalance_wheatstone-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;10.5: Diagrama conceitual da ponte de Wheatstone com quatro extensômetros, alimentação E+/E− e saída diferencial A+/A−.
+</figcaption>
+</figure>
+</div>
+<p>No circuito ideal da <a href="#fig-jsbalance_wheatstone" class="quarto-xref">Figura&nbsp;<span>10.5</span></a>, definindo a saída como o potencial do nó direito menos o do nó esquerdo, temos:</p>
+<p><span id="eq-jsbalance-wheatstone"><span class="math display">\[
+V_{\mathrm{out}}=V_{\mathrm{exc}}\left(\frac{R_4}{R_3+R_4}-\frac{R_2}{R_1+R_2}\right).
+\tag{10.9}\]</span></span></p>
+<p>A condição de equilíbrio é <span class="math inline">\(R_1/R_2=R_3/R_4\)</span>; nessa condição, <span class="math inline">\(V_{\mathrm{out}}=0\)</span>. Quando a barra metálica é solicitada, os <em>strain gauges</em> sofrem pequenas variações de resistência, alterando as razões dos braços e produzindo uma tensão diferencial geralmente da ordem de <em>milivolts ou menos</em>. Em uma ponte completa de quatro extensômetros ativos, posicionados para aproveitar deformações opostas, a sensibilidade aumenta e alguns efeitos térmicos podem ser parcialmente compensados. A distribuição interna dos extensômetros depende da construção da célula.</p>
+</section>
+<section id="da-ponte-ao-hx711" class="level2" data-number="10.8">
+<h2 data-number="10.8" class="anchored" data-anchor-id="da-ponte-ao-hx711"><span class="header-section-number">10.8</span> Da ponte ao HX711</h2>
+<p>Na célula de carga utilizada no JSBalance, os quatro fios típicos correspondem à <em>excitação</em> (<code>E+</code> e <code>E−</code>) e ao <em>sinal diferencial</em> (<code>A+</code> e <code>A−</code>). O módulo HX711 fornece a excitação e amplifica/digitaliza o sinal diferencial da ponte. O Arduino recebe <em>contagens</em>, não uma massa em gramas nem uma tensão pronta para exibir. A conversão em massa exige os procedimentos de tara e calibração descritos adiante. A sensibilidade nominal expressa em mV/V significa quantos milivolts de saída são produzidos, na carga nominal, por volt de excitação — não representa a tensão de alimentação do módulo.</p>
+<p><em>Exemplo ilustrativo:</em> uma célula especificada como <span class="math inline">\(2\,\mathrm{mV/V}\)</span>, alimentada por <span class="math inline">\(5\,\mathrm{V}\)</span> de excitação efetiva, produziria aproximadamente <span class="math inline">\(10\,\mathrm{mV}\)</span> na carga nominal. Esses valores são apenas exemplificativos: meça ou consulte a especificação da sua célula, pois <span class="math inline">\(V_{\mathrm{exc}}\)</span> nos terminais da ponte pode diferir da alimentação <code>VCC</code> do módulo.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="Uso de multímetro">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Uso de multímetro
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>O circuito da <a href="#fig-jsbalance_wheatstone" class="quarto-xref">Figura&nbsp;<span>10.5</span></a> também pode ser investigado com instrumentos independentes do JSPlotly, sem alterar o sketch. Essas atividades são <strong>opcionais</strong> e voltadas à identificação de tensões, pequenas diferenças de potencial e limitações de medida.</p>
+<ol type="1">
+<li>Com o Arduino alimentado por USB e o HX711 conectado, coloque o multímetro na escala de <em>tensão contínua (V DC)</em>. Meça entre <code>VCC</code> e <code>GND</code> do módulo e anote a tensão de alimentação.</li>
+<li>Meça entre <code>E+</code> e <code>E−</code> para determinar a tensão de excitação efetivamente aplicada à ponte, <span class="math inline">\(V_{\mathrm{exc}}\)</span>. Ela <em>não deve ser presumida</em> igual a 5 V.</li>
+<li>Se o multímetro tiver resolução adequada na escala <em>mV DC</em>, meça entre <code>A+</code> (ponta vermelha) e <code>A−</code> (ponta preta), primeiro sem carga e depois com uma massa conhecida. Registre o valor e a variação <span class="math inline">\(\Delta V_{\mathrm{out}}\)</span>. Inverta a carga/orientação somente dentro das condições mecânicas seguras de uso da célula.</li>
+</ol>
+<p>A sensibilidade experimental, quando o instrumento possuir resolução suficiente, pode ser expressa por:</p>
+<p><span id="eq-jsbalance-mvv"><span class="math display">\[
+S_{\mathrm{exp}}=\frac{\Delta V_{\mathrm{out}}}{V_{\mathrm{exc}}}\frac{m_{\mathrm{nom}}}{\Delta m},
+\tag{10.10}\]</span></span></p>
+<p>em V/V (multiplique por <span class="math inline">\(1000\)</span> para mV/V). A relação supõe resposta linear na faixa ensaiada e massas aplicadas na direção correta. Se não houver especificação confiável de massa nominal ou se a leitura diferencial estiver abaixo da resolução do instrumento, <em>não estime</em> esse parâmetro.</p>
+<section id="instrumentação-científica" class="level2" data-number="10.9">
+<h2 data-number="10.9" class="anchored" data-anchor-id="instrumentação-científica"><span class="header-section-number">10.9</span> Instrumentação científica</h2>
+<p>Como mencionado ao início, o JSBalance pode ser tratado como um protótipo didático de instrumento científico. Isso porque é destinado à medição de massa e à determinação indireta da força peso, integrando uma célula de carga extensométrica, um conversor analógico-digital HX711, um microcontrolador Arduino Nano e uma interface de aquisição e análise de dados desenvolvida em JSPlotly.</p>
+<p>Sua classificação como protótipo de instrumento científico fundamenta-se na existência de uma cadeia de medição baseada em princípios físicos conhecidos (<a href="#fig-jsbalance_fluxo" class="quarto-xref">Figura&nbsp;<span>10.6</span></a>), na definição explícita das grandezas medidas, na conversão de sinais em valores quantitativos mediante calibração e na possibilidade de avaliar propriedades metrológicas como sensibilidade, resolução, repetibilidade, linearidade e incerteza.</p>
+<p>Dessa forma, pode-se interpretar essa cadeia de informações como (<a href="#fig-jsbalance_fluxo" class="quarto-xref">Figura&nbsp;<span>10.6</span></a>):</p>
+<ul>
+<li>A célula de carga transforma força em pequenas variações de resistência elétrica (detecção física do <strong>mensurando</strong> por deformação do extensômetro - força peso);</li>
+<li>A ponte de Wheatstone transforma essas variações em tensão diferencial;</li>
+<li>O HX711 amplifica e digitaliza o sinal;</li>
+<li>O Arduino Nano realiza a aquisição;</li>
+<li>O JSPlotly aplica a calibração, apresenta os resultados e permite sua análise.</li>
+</ul>
+<div id="fig-jsbalance_fluxo" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsbalance_fluxo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsbalance/circuito/jsbalance_fluxo.png" class="img-fluid figure-img">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsbalance_fluxo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;10.6: Cadeia de medição do JSBalance como instrumento científico.
+</figcaption>
+</figure>
+</div>
+<p>Diferentemente de um circuito eletrônico comum, com leituras de sensores, o JSBalance permite estabelecer relações quantitativas entre um fenômeno físico e seus registros pelo instrumento, documentar procedimentos experimentais e analisar a qualidade dos resultados. Embora não seja objetivo tratá-lo como um instrumento metrologicamente validado, oferece uma plataforma aberta, reproduzível e de baixo custo para o ensino e a investigação dos fundamentos da instrumentação científica.</p>
+<!-- ### Multímetro — alimentação e sinal da ponte
+
+1. Com a montagem **desenergizada**, confira os terminais da célula pela documentação e examine a continuidade dos fios. Se for medir resistência, **desconecte a célula do HX711** antes de usar a função ohmímetro. Não meça resistência em circuito energizado.
+2. Com o Arduino alimentado por USB e o HX711 conectado, coloque o multímetro na escala de **tensão contínua (V DC)**. Meça entre `VCC` e `GND` do módulo e anote a tensão de alimentação.
+3. Meça entre `E+` e `E−` para determinar a tensão de excitação efetivamente aplicada à ponte, $V_{\mathrm{exc}}$. Ela **não deve ser presumida** igual a 5 V.
+4. Se o multímetro tiver resolução adequada na escala **mV DC**, meça entre `A+` (ponta vermelha) e `A−` (ponta preta), primeiro sem carga e depois com uma massa conhecida. Registre o valor e a variação $\Delta V_{\mathrm{out}}$. Inverta a carga/orientação somente dentro das condições mecânicas seguras de uso da célula.
+5. Compare o sinal observado com a noção de ponte desequilibrada na @eq-jsbalance_wheatstone e com as contagens lidas pelo JSBalance. Um multímetro comum pode não resolver bem uma diferença de poucos microvolts e pode indicar oscilações ou praticamente zero: isso não invalida o funcionamento do HX711.
+
+A sensibilidade experimental, quando o instrumento possuir resolução suficiente, pode ser expressa por:
+
+$$
+S_{\mathrm{exp}}=\frac{\Delta V_{\mathrm{out}}}{V_{\mathrm{exc}}}\frac{m_{\mathrm{nom}}}{\Delta m},
+$${#eq-jsbalance-mvv}
+
+em V/V (multiplique por $1000$ para mV/V). A relação supõe resposta linear na faixa ensaiada e massas aplicadas na direção correta. Se não houver especificação confiável de massa nominal ou se a leitura diferencial estiver abaixo da resolução do instrumento, **não estime** esse parâmetro.
+
+### Osciloscópio — ruído, estabilização e digitalização
+
+Um osciloscópio pode permitir visualizar o comportamento da excitação e de sinais digitais do HX711. Com um **osciloscópio de bancada aterrado**, prenda a garra de terra **somente ao GND de referência do circuito**, após verificar a referência elétrica. Não conecte a garra de terra diretamente a `A+`, `A−` ou `E+`: isso pode curto-circuitar um nó da ponte. Para observar $A+-A−$ diretamente, utilize **sonda diferencial apropriada** ou instrumento com entradas verdadeiramente isoladas e especificação compatível; o sinal pode ser pequeno demais para a resolução de um osciloscópio comum.
+
+Uma atividade mais acessível consiste em medir `DOUT` e `SCK` do HX711 **em relação ao GND**, com canais separados. Observe a sequência de pulsos de leitura, distinguindo **sinal analógico da ponte** de **transmissão digital** para o Arduino. A temporização depende da taxa de conversão e do sketch; não interprete os pulsos como amostras diretamente proporcionais à massa. -->
+</section>
+</div>
+</div>
+<!-- ::: {.callout-warning}
+**Segurança instrumental:** use apenas o circuito USB de baixa tensão descrito neste capítulo. Desligue a alimentação antes de mudar conexões. Não utilize instrumentos conectados à rede elétrica para medir nós flutuantes sem verificar as referências e o isolamento. Um osciloscópio comum possui terras de canais interligadas e frequentemente conectadas ao terra de proteção da rede.
+:::  -->
+
+
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../capitulos/jslume.html" class="pagination-link" aria-label="JSLume: iluminância com BH1750 e JSPlotly">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../capitulos/jscond.html" class="pagination-link" aria-label="JSCond: condutivimetria e sólidos dissolvidos em solução">
+        <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

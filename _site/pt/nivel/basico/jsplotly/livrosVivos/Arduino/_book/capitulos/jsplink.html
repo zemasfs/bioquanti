@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.22">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>16&nbsp; JSPlink: um pouco de análise de sinais e metrologia – Arduino e JSPlotly</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../apendice.html" rel="next">
+<link href="../capitulos/jsamp.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7b4406b7675125bc2ba204020e191172.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-a6de7af39d0256c7bcc1e0790152b0fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../capitulos/jsplink.html"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Arduino e JSPlotly</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Apresentação</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../preparacao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Preparação: Arduino, JSPlotly e segurança</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsblink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsldr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsdist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsmotion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">JSMotion: aceleração e inclinação com MPU6050</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsservo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jspulse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jslume.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsbalance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jscond.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsph.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsturb.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsvolt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsamp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsplink.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../apendice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+        
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+CONTEXTO <img src="../figuras/icons/tronco_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>JSPlink</strong> é uma retomada de <strong>JSBlink</strong> observado no 1o. capítulo desta obra. Tal como aquele, é formado por um Arduino Nano, um LED e um painel JSPlotly. Para tornar a atividade mais visível e interessante, acrescentou-se um LED azul e um resistor, apenas. Assim, JSPlink retoma a atividade de piscar um LED, mas agora como uma plataforma experimental para geração, registro e análise de sinais (<a href="#fig-jsplink_condic" class="quarto-xref">Figura&nbsp;<span>16.1</span></a>). Permite variar os tempos ligado e desligado, a excitação por PWM e as flutuações temporais e de amplitude (ruído). O painel apresenta o sinal no domínio do tempo, seu espectro de frequência (Fourier) e indicadores estatísticos do gerador.</p>
+<p>Neste último protótipo, revisitamos conceitos desenvolvidos ao longo desta obra: temporização, aquisição de dados, processamento digital, sensibilidade, resolução, precisão, repetibilidade e limitações da observação. Ao contrário de uma montagem com sensor, o JSPlink registra a telemetria dos comandos do Arduino, e não a intensidade luminosa do LED. Para fechar o capítulo, um multímetro e um osciloscópio complementam a investigação.</p>
+<div id="fig-jsplink_condic" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_condic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/circuit/jsplink_condic.png" class="img-fluid figure-img" style="width:80.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_condic-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.1: Sinal temporal aplicado no Arduino (PWM), sua visualização e condicionamento digital.
+</figcaption>
+</figure>
+</div>
+<p><strong>Depois de explorar, você consegue:</strong></p>
+<ul>
+<li>relacionar duração, período, frequência e ciclo de trabalho;</li>
+<li>distinguir o envelope de piscada da portadora PWM;</li>
+<li>interpretar a frequência fundamental e seus harmônicos;</li>
+<li>avaliar a dispersão de amplitudes e tempos mediante média e desvio-padrão;</li>
+<li>reconhecer o efeito de um filtro digital de média móvel;</li>
+<li>diferenciar uma grandeza comandada, uma estimativa teórica e uma medição independente;</li>
+<li>observar alguns parâmetros de metrologia científica, como ruído, sensibilidade, precisão, repetitibilidade, filtros, entre outros;</li>
+<li>observar estratégias de condicionamento de sinais digitais, como transformada rápida de Fourier (FFT).</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+FUNDAMENTOS <img src="../figuras/icons/ramo_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="do-blink-à-modulação-de-sinais" class="level2" data-number="16.1">
+<h2 data-number="16.1" class="anchored" data-anchor-id="do-blink-à-modulação-de-sinais"><span class="header-section-number">16.1</span> Do Blink à modulação de sinais</h2>
+<p>Sejam <span class="math inline">\(t_{\mathrm{ON}}\)</span> e <span class="math inline">\(t_{\mathrm{OFF}}\)</span> os tempos durante os quais o envelope de acionamento permanece ligado e desligado. O período <span class="math inline">\(T\)</span>, a frequência nominal <span class="math inline">\(f_0\)</span> e a fração de tempo ligado <span class="math inline">\(d_b\)</span> são:</p>
+<p><span id="eq-jsplink-blink"><span class="math display">\[
+T=t_{\mathrm{ON}}+t_{\mathrm{OFF}},\qquad f_0=\frac{1}{T},\qquad d_b=\frac{t_{\mathrm{ON}}}{T}.
+\tag{16.1}\]</span></span></p>
+<p>Use os tempos em segundos para obter <span class="math inline">\(f_0\)</span> em hertz (Hz). Por exemplo, 500 ms em cada estado correspondem a <span class="math inline">\(T=1\)</span> s, <span class="math inline">\(f_0=1\)</span> Hz e <span class="math inline">\(d_b=0,5\)</span>. Reduzir ambos os tempos pela metade duplica a frequência, sem alterar a fração de tempo ligado.</p>
+</section>
+<section id="excitação-elétrica-por-pwm" class="level2" data-number="16.2">
+<h2 data-number="16.2" class="anchored" data-anchor-id="excitação-elétrica-por-pwm"><span class="header-section-number">16.2</span> Excitação elétrica por PWM</h2>
+<p>O Arduino Nano clássico (ATmega328P) dispõe de saídas PWM (<em>pulse width modulation</em>). No pino D9, a portadora opera nominalmente a aproximadamente 490 Hz, nas condições usuais da biblioteca Arduino. Durante ON, o comando <code>analogWrite()</code> determina o ciclo de trabalho da portadora; durante OFF, a saída fica em nível baixo. O LED interno D13 indica o envelope ON/OFF, mas não recebe o PWM de brilho do D9.</p>
+<p>Se <span class="math inline">\(D\)</span> é o valor percentual do comando PWM, definimos <span class="math inline">\(d_p=D/100\)</span>. Para uma saída ideal entre 0 V e <span class="math inline">\(V_H\)</span>, a tensão média durante ON é:</p>
+<p><span id="eq-jsplink-vpwm"><span class="math display">\[
+\overline V_{\mathrm{ON}}=V_H d_p.
+\tag{16.2}\]</span></span></p>
+<p>Considerando também os intervalos OFF, para um sinal periódico sem perturbações, a média em ciclos completos de piscada é aproximadamente:</p>
+<p><span id="eq-jsplink-vtotal"><span class="math display">\[
+\overline V_{\mathrm{ciclo}}=V_H d_p d_b.
+\tag{16.3}\]</span></span></p>
+<p>A segunda relação pressupõe média sobre muitos pulsos da portadora, desconsiderando efeitos de comutação e de fase nas bordas. O nível alto real pode diferir de 5 V. Para <span class="math inline">\(V_H=5\)</span> V, <span class="math inline">\(D=50\%\)</span> e <span class="math inline">\(d_b=0,5\)</span>, as médias nominais são 2,5 V durante ON e 1,25 V no ciclo completo. A tensão instantânea de D9, entretanto, alterna entre níveis próximos de 0 e 5 V, não entre 0 e 2,5 V.</p>
+<p>O LED converte parte da energia elétrica em luz. O resistor em série limita a corrente. Para uma estimativa durante um pulso alto, com tensão direta <span class="math inline">\(V_F\)</span> do LED:</p>
+<p><span id="eq-jsplink-corrente"><span class="math display">\[
+I_{\mathrm{ON}}\approx\frac{V_H-V_F}{R}.
+\tag{16.4}\]</span></span></p>
+<p>Por exemplo, com <span class="math inline">\(R=1\,\mathrm{k\Omega}\)</span>, <span class="math inline">\(V_H=5\)</span> V e <span class="math inline">\(V_F=3\)</span> V, resulta aproximadamente 2 mA. A tensão direta depende da corrente, da temperatura e do LED. Nem a corrente nem a intensidade luminosa são medidas pelo sketch. A percepção de brilho também não precisa ser linear com a excitação.</p>
+</section>
+<section id="frequências-e-percepção-visual" class="level2" data-number="16.3">
+<h2 data-number="16.3" class="anchored" data-anchor-id="frequências-e-percepção-visual"><span class="header-section-number">16.3</span> Frequências e percepção visual</h2>
+<p>A frequência de piscada <span class="math inline">\(f_0\)</span> descreve a alternância ON/OFF; a frequência da portadora PWM descreve a comutação rápida durante ON. São duas escalas temporais distintas. Ao elevar <span class="math inline">\(f_0\)</span>, pode tornar-se difícil distinguir os intervalos ligado e desligado, embora o comando permaneça variável. O limiar de fusão da cintilação não é universal: depende da pessoa, luminosidade, contraste e condições de observação. Explore frequências rápidas preferencialmente no simulador, sem exposição física à cintilação.</p>
+</section>
+<section id="perturbações-aleatórias-e-repetibilidade" class="level2" data-number="16.4">
+<h2 data-number="16.4" class="anchored" data-anchor-id="perturbações-aleatórias-e-repetibilidade"><span class="header-section-number">16.4</span> Perturbações aleatórias e repetibilidade</h2>
+<p>O JSPlink permite introduzir duas perturbações independentes: o <em>ruído temporal</em> (<em>timing jitter</em>) modifica as durações ON e OFF, enquanto o <em>ruído de amplitude</em> modifica o comando PWM a cada novo estado ON. O sketch utiliza números pseudoaleatórios com distribuição aproximadamente uniforme, com limites impostos pelo programa. Não se trata necessariamente de ruído branco contínuo no tempo.</p>
+<p>Para um conjunto de <span class="math inline">\(n\)</span> valores <span class="math inline">\(x_i\)</span> obtidos sob condições fixas, a média e o desvio-padrão amostral são:</p>
+<p><span id="eq-jsplink-media"><span class="math display">\[
+\overline{x}=\frac{1}{n}\sum_{i=1}^{n}x_i,
+\tag{16.5}\]</span></span></p>
+<p><span id="eq-jsplink-desvio"><span class="math display">\[
+s_x=\sqrt{\frac{\sum_{i=1}^{n}(x_i-\overline{x})^2}{n-1}}.
+\tag{16.6}\]</span></span></p>
+<p>O coeficiente de variação, para média positiva e não próxima de zero, expressa a dispersão relativa:</p>
+<p><span id="eq-jsplink-cv"><span class="math display">\[
+CV=100\frac{s_x}{\overline{x}}\quad(\%).
+\tag{16.7}\]</span></span></p>
+<p>A média representa a tendência central, enquanto o desvio-padrão caracteriza a dispersão. A precisão e a repetibilidade de uma medição se referem à concordância entre resultados obtidos em condições especificadas. Aqui, a dispersão caracteriza a <em>repetibilidade dos comandos do gerador</em>, e não diretamente uma medição de luz. Um desvio pequeno não assegura exatidão. Tampouco um desvio elevado é, neste experimento, necessariamente um defeito: as perturbações são deliberadamente introduzidas.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+MONTAGEM <img src="../figuras/icons/folha_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="materiais" class="level2" data-number="16.5">
+<h2 data-number="16.5" class="anchored" data-anchor-id="materiais"><span class="header-section-number">16.5</span> Materiais</h2>
+<ul>
+<li>Arduino Nano clássico (ATmega328P), cabo USB de dados e protoboard;</li>
+<li>LED azul (ou LED de outra cor), resistor de 1 kΩ e fios jumper;</li>
+<li>Arduino IDE e navegador compatível com Web Serial (Chrome/Edge);</li>
+<li>opcionalmente, multímetro digital e osciloscópio DSO-152 ou equivalente.</li>
+</ul>
+</section>
+<section id="ligações-elétricas" class="level2" data-number="16.6">
+<h2 data-number="16.6" class="anchored" data-anchor-id="ligações-elétricas"><span class="header-section-number">16.6</span> Ligações elétricas</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Origem</th>
+<th style="text-align: left;">Destino</th>
+<th style="text-align: left;">Função</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>D9</code></td>
+<td style="text-align: left;">Resistor de 1 kΩ</td>
+<td style="text-align: left;">Saída PWM</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Outra extremidade do resistor</td>
+<td style="text-align: left;">Ânodo do LED</td>
+<td style="text-align: left;">Limitação de corrente</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Cátodo do LED</td>
+<td style="text-align: left;"><code>GND</code></td>
+<td style="text-align: left;">Referência elétrica</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>D13</code></td>
+<td style="text-align: left;">LED interno (já montado)</td>
+<td style="text-align: left;">Indicação do envelope</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">USB</td>
+<td style="text-align: left;">Computador</td>
+<td style="text-align: left;">Alimentação e comunicação serial</td>
+</tr>
+</tbody>
+</table>
+<p>Identifique a polaridade do LED: normalmente o terminal mais longo é o ânodo, e o lado achatado do encapsulamento indica o cátodo. Confira as marcações do Nano e não retire o resistor limitador. Desligue a alimentação antes de modificar a montagem.</p>
+<div id="fig-jsplink_circ" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/circuit/jsplink_circ.png" class="img-fluid figure-img" style="width:95.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.2: Montagem do JSPlink com Arduino Nano, resistor de 1 kΩ e LED azul externo. Se utilizar o LED interno, não é necessário conexão adicional.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sketch" class="level2" data-number="16.7">
+<h2 data-number="16.7" class="anchored" data-anchor-id="sketch"><span class="header-section-number">16.7</span> Sketch</h2>
+<p>O sketch utiliza <code>micros()</code> para temporizar os eventos sem <code>delay()</code>. Os comandos chegam pela serial a 115200 baud; a mensagem <code>C,on_us,off_us,duty_pct,timing_pct,amplitude_pp</code> configura o gerador, enquanto <code>S</code> interrompe o acionamento. Cada mudança de estado produz uma linha <code>E,t_us,on,pwm,period_us</code>: instante, estado do envelope, código PWM (0–255) e último período registrado em microssegundos. O valor do período é atualizado nas bordas de subida; não representa uma medida óptica.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>JSPlink.ino</strong></pre>
+</div>
+<div class="sourceCode" id="cb1" data-filename="JSPlink.ino"><pre class="sourceCode cpp code-with-copy"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co">// ArdBook - JSPlink v2 | Nano ATmega328P | D9 PWM, D13 envelope</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">// C,on_us,off_us,duty_pct,timing_pct,amplitude_pp ; S = stop</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co">// E,t_us,on,pwm,period_us : eventos do comando fisico, nao medicao optica</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> byte LED_PWM<span class="op">=</span><span class="dv">9</span><span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span> <span class="dt">long</span> onUs<span class="op">=</span><span class="dv">500000</span><span class="op">,</span>offUs<span class="op">=</span><span class="dv">500000</span><span class="op">,</span>edge<span class="op">=</span><span class="dv">0</span><span class="op">,</span>duration<span class="op">=</span><span class="dv">0</span><span class="op">,</span>lastRise<span class="op">=</span><span class="dv">0</span><span class="op">,</span>period<span class="op">=</span><span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="dt">int</span> duty<span class="op">=</span><span class="dv">30</span><span class="op">,</span>timing<span class="op">=</span><span class="dv">0</span><span class="op">,</span>amplitude<span class="op">=</span><span class="dv">0</span><span class="op">,</span>pwm<span class="op">=</span><span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">bool</span> active<span class="op">=</span><span class="kw">false</span><span class="op">,</span>running<span class="op">=</span><span class="kw">false</span><span class="op">,</span>haveRise<span class="op">=</span><span class="kw">false</span><span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">char</span> buf<span class="op">[</span><span class="dv">80</span><span class="op">];</span> byte pos<span class="op">=</span><span class="dv">0</span><span class="op">;</span> <span class="dt">bool</span> overflow<span class="op">=</span><span class="kw">false</span><span class="op">;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> report<span class="op">(</span><span class="dt">unsigned</span> <span class="dt">long</span> now<span class="op">){</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>print<span class="op">(</span>F<span class="op">(</span><span class="st">"E,"</span><span class="op">));</span>Serial<span class="op">.</span>print<span class="op">(</span>now<span class="op">);</span>Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span>Serial<span class="op">.</span>print<span class="op">(</span>active<span class="op">);</span>Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span>Serial<span class="op">.</span>print<span class="op">(</span>pwm<span class="op">);</span>Serial<span class="op">.</span>print<span class="op">(</span><span class="ch">','</span><span class="op">);</span>Serial<span class="op">.</span>println<span class="op">(</span>period<span class="op">);</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span> <span class="dt">long</span> varied<span class="op">(</span><span class="dt">unsigned</span> <span class="dt">long</span> base<span class="op">){</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">long</span> delta<span class="op">=(</span><span class="dt">long</span><span class="op">)</span>base<span class="op">*</span>timing<span class="op">/</span><span class="dv">100</span><span class="op">;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> max<span class="op">(</span><span class="dv">5000</span><span class="bu">L</span><span class="op">,(</span><span class="dt">long</span><span class="op">)</span>base<span class="op">+</span>random<span class="op">(-</span>delta<span class="op">,</span>delta<span class="op">+</span><span class="dv">1</span><span class="op">));</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setEdge<span class="op">(</span><span class="dt">bool</span> state<span class="op">){</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  active<span class="op">=</span>state<span class="op">;</span>duration<span class="op">=</span>varied<span class="op">(</span>state<span class="op">?</span>onUs<span class="op">:</span>offUs<span class="op">);</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span><span class="op">(</span>state<span class="op">)</span>pwm<span class="op">=(</span>constrain<span class="op">(</span>duty<span class="op">+</span>random<span class="op">(-</span>amplitude<span class="op">,</span>amplitude<span class="op">+</span><span class="dv">1</span><span class="op">),</span><span class="dv">0</span><span class="op">,</span><span class="dv">100</span><span class="op">)*</span><span class="dv">255</span><span class="bu">L</span><span class="op">+</span><span class="dv">50</span><span class="op">)/</span><span class="dv">100</span><span class="op">;</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  <span class="cf">else</span> pwm<span class="op">=</span><span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  digitalWrite<span class="op">(</span>LED_BUILTIN<span class="op">,</span>state<span class="op">?</span>HIGH<span class="op">:</span>LOW<span class="op">);</span>analogWrite<span class="op">(</span>LED_PWM<span class="op">,</span>pwm<span class="op">);</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  edge<span class="op">=</span>micros<span class="op">();</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span><span class="op">(</span>state<span class="op">){</span><span class="cf">if</span><span class="op">(</span>haveRise<span class="op">)</span>period<span class="op">=</span>edge<span class="op">-</span>lastRise<span class="op">;</span>lastRise<span class="op">=</span>edge<span class="op">;</span>haveRise<span class="op">=</span><span class="kw">true</span><span class="op">;}</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>  report<span class="op">(</span>edge<span class="op">);</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> stopLED<span class="op">(){</span>running<span class="op">=</span><span class="kw">false</span><span class="op">;</span>active<span class="op">=</span><span class="kw">false</span><span class="op">;</span>pwm<span class="op">=</span><span class="dv">0</span><span class="op">;</span>period<span class="op">=</span><span class="dv">0</span><span class="op">;</span>haveRise<span class="op">=</span><span class="kw">false</span><span class="op">;</span>digitalWrite<span class="op">(</span>LED_BUILTIN<span class="op">,</span>LOW<span class="op">);</span>analogWrite<span class="op">(</span>LED_PWM<span class="op">,</span><span class="dv">0</span><span class="op">);</span>report<span class="op">(</span>micros<span class="op">());}</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> command<span class="op">(){</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>  <span class="dt">long</span> a<span class="op">,</span>b<span class="op">,</span>c<span class="op">,</span>d<span class="op">,</span>e<span class="op">;</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span><span class="op">(</span>buf<span class="op">[</span><span class="dv">0</span><span class="op">]==</span><span class="ch">'S'</span><span class="op">&amp;&amp;</span>buf<span class="op">[</span><span class="dv">1</span><span class="op">]==</span><span class="dv">0</span><span class="op">){</span>stopLED<span class="op">();</span>Serial<span class="op">.</span>println<span class="op">(</span>F<span class="op">(</span><span class="st">"STOP"</span><span class="op">));</span><span class="cf">return</span><span class="op">;}</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span><span class="op">(</span>sscanf<span class="op">(</span>buf<span class="op">,</span><span class="st">"C,</span><span class="sc">%ld</span><span class="st">,</span><span class="sc">%ld</span><span class="st">,</span><span class="sc">%ld</span><span class="st">,</span><span class="sc">%ld</span><span class="st">,</span><span class="sc">%ld</span><span class="st">"</span><span class="op">,&amp;</span>a<span class="op">,&amp;</span>b<span class="op">,&amp;</span>c<span class="op">,&amp;</span>d<span class="op">,&amp;</span>e<span class="op">)==</span><span class="dv">5</span><span class="op">){</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>    onUs<span class="op">=</span>constrain<span class="op">(</span>a<span class="op">,</span><span class="dv">5000</span><span class="bu">L</span><span class="op">,</span><span class="dv">5000000</span><span class="bu">L</span><span class="op">);</span>offUs<span class="op">=</span>constrain<span class="op">(</span>b<span class="op">,</span><span class="dv">5000</span><span class="bu">L</span><span class="op">,</span><span class="dv">5000000</span><span class="bu">L</span><span class="op">);</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>    duty<span class="op">=</span>constrain<span class="op">(</span>c<span class="op">,</span><span class="dv">0</span><span class="bu">L</span><span class="op">,</span><span class="dv">100</span><span class="bu">L</span><span class="op">);</span>timing<span class="op">=</span>constrain<span class="op">(</span>d<span class="op">,</span><span class="dv">0</span><span class="bu">L</span><span class="op">,</span><span class="dv">50</span><span class="bu">L</span><span class="op">);</span>amplitude<span class="op">=</span>constrain<span class="op">(</span>e<span class="op">,</span><span class="dv">0</span><span class="bu">L</span><span class="op">,</span><span class="dv">50</span><span class="bu">L</span><span class="op">);</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>    period<span class="op">=</span><span class="dv">0</span><span class="op">;</span>haveRise<span class="op">=</span><span class="kw">false</span><span class="op">;</span>running<span class="op">=</span><span class="kw">true</span><span class="op">;</span>setEdge<span class="op">(</span><span class="kw">true</span><span class="op">);</span>Serial<span class="op">.</span>println<span class="op">(</span>F<span class="op">(</span><span class="st">"ACK"</span><span class="op">));</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setup<span class="op">(){</span>pinMode<span class="op">(</span>LED_BUILTIN<span class="op">,</span>OUTPUT<span class="op">);</span>pinMode<span class="op">(</span>LED_PWM<span class="op">,</span>OUTPUT<span class="op">);</span>Serial<span class="op">.</span>begin<span class="op">(</span><span class="dv">115200</span><span class="op">);</span>randomSeed<span class="op">(</span>analogRead<span class="op">(</span>A1<span class="op">)^</span>micros<span class="op">());</span>digitalWrite<span class="op">(</span>LED_BUILTIN<span class="op">,</span>LOW<span class="op">);</span>analogWrite<span class="op">(</span>LED_PWM<span class="op">,</span><span class="dv">0</span><span class="op">);}</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">(){</span></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>  <span class="cf">while</span><span class="op">(</span>Serial<span class="op">.</span>available<span class="op">()){</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>    <span class="dt">char</span> c<span class="op">=</span>Serial<span class="op">.</span>read<span class="op">();</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span><span class="op">(</span>c<span class="op">==</span><span class="ch">'</span><span class="sc">\n</span><span class="ch">'</span><span class="op">){</span><span class="cf">if</span><span class="op">(!</span>overflow<span class="op">){</span>buf<span class="op">[</span>pos<span class="op">]=</span><span class="dv">0</span><span class="op">;</span>command<span class="op">();}</span>pos<span class="op">=</span><span class="dv">0</span><span class="op">;</span>overflow<span class="op">=</span><span class="kw">false</span><span class="op">;}</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span> <span class="cf">if</span><span class="op">(</span>c<span class="op">!=</span><span class="ch">'</span><span class="sc">\r</span><span class="ch">'</span><span class="op">){</span><span class="cf">if</span><span class="op">(</span>pos<span class="op">&lt;</span><span class="kw">sizeof</span><span class="op">(</span>buf<span class="op">)-</span><span class="dv">1</span><span class="op">)</span>buf<span class="op">[</span>pos<span class="op">++]=</span>c<span class="op">;</span><span class="cf">else</span> overflow<span class="op">=</span><span class="kw">true</span><span class="op">;}</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span><span class="op">(</span>running <span class="op">&amp;&amp;</span> <span class="op">(</span><span class="dt">unsigned</span> <span class="dt">long</span><span class="op">)(</span>micros<span class="op">()-</span>edge<span class="op">)&gt;=</span>duration<span class="op">)</span>setEdge<span class="op">(!</span>active<span class="op">);</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+<p>A função <code>varied()</code> introduz flutuações nas durações e preserva um limite inferior de 5 ms. A função <code>setEdge()</code> atualiza as saídas e informa o evento ao painel. O intervalo efetivo também depende do tempo de execução do programa e da comunicação serial; não confunda a granularidade nominal de <code>micros()</code> (4 µs no Nano clássico a 16 MHz) com exatidão temporal de 4 µs. As saídas iniciam desligadas; a conexão por si só não inicia o LED.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+EXPERIMENTO <img src="../figuras/icons/flor_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="operação-do-painel" class="level2" data-number="16.8">
+<h2 data-number="16.8" class="anchored" data-anchor-id="operação-do-painel"><span class="header-section-number">16.8</span> Operação do painel</h2>
+<ol type="1">
+<li>Monte o circuito conforme <a href="#fig-jsplink_circ" class="quarto-xref">Figura&nbsp;<span>16.2</span></a> e carregue o sketch v2 no Nano. Feche o Monitor Serial.</li>
+<li>No JSPlotly, carregue <a href="../apps/JSPlink.txt">JSPlink</a> no Ace e pressione <em>Add</em>. O arquivo TXT contém código JavaScript.</li>
+<li>Para estudar sem hardware, selecione <em>Simulação</em> e pressione <em>Iniciar LED</em>.</li>
+<li>Para operação física, pressione <em>Conectar Arduino</em>, selecione a porta serial e aguarde a confirmação. Pressione <em>Iniciar LED</em>.</li>
+<li>Ajuste os tempos ON/OFF, a excitação PWM e os dois ruídos. Durante a execução, alterações são enviadas ao soltar o slider; <em>Aplicar parâmetros</em> também envia a configuração. A alteração reinicia a série de eventos.</li>
+<li>Observe o gráfico temporal, o espectro e os indicadores de metrologia. Aguarde ciclos completos suficientes; o painel considera até os 20 mais recentes e a FFT precisa de uma janela de dados.</li>
+<li>Use <em>Sem ruído</em> para restabelecer as condições nominais, <em>Limpar</em> para reiniciar o registro e <em>CSV</em> ou <em>HTML</em> para exportar os resultados. Ao terminar, pressione <em>Parar LED</em> antes de desconectar.</li>
+</ol>
+<div id="fig-jsplink_foto" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_foto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/fotos/jsplink_foto.jpeg" class="img-fluid figure-img" style="width:50.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_foto-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.3: Protótipo simples com JSPlink (tela), um resistor e um LED, para observações de metrologia científica e processamento digital de sinais (DSP). Alternativamente, pode-se empregar o LED interno do Arduino, somente.
+</figcaption>
+</figure>
+</div>
+<section id="exemplo" class="level3" data-number="16.8.1">
+<h3 data-number="16.8.1" class="anchored" data-anchor-id="exemplo"><span class="header-section-number">16.8.1</span> Exemplo</h3>
+<p>Segue na <a href="#fig-jsplink_res" class="quarto-xref">Figura&nbsp;<span>16.4</span></a> um resultado para alguns ajustes com JSPlink. Os ajustes de 50 ms para o tempo ON e 25 ms para o tempo OFF correspondem a uma frequência nominal de 13,333 Hz. Para essa captura específica, o painel indica frequência média de 12,828 Hz, com desvio-padrão de 2,133 Hz, ao longo dos últimos 20 ciclos completos, enquanto a frequência do último ciclo foi de 13,656 Hz. A amplitude média do sinal foi de 53,55%, com desvio-padrão de 21,89 pontos percentuais, evidenciando a dispersão introduzida pelas perturbações configuradas no experimento.</p>
+<div id="fig-jsplink_res" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/result/jsplink_res.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_res-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.4: Painel JSPlink em operação, com perturbações temporais e de amplitude, espectro do envelope e indicadores do gerador. Captura de uma sessão de bancada; os dados se referem aos comandos, não à luz medida.
+</figcaption>
+</figure>
+</div>
+<p>O sistema também informa tempos médios de 53,1 ± 10,2 ms para o intervalo ON e 26,9 ± 5,3 ms para o intervalo OFF, valores coerentes com a presença de flutuações temporais em torno dos valores nominais definidos pelo usuário. A precisão relativa, expressa pelo coeficiente de variação, foi de 40,87% para a amplitude PWM e de 16,63% para a frequência, indicando que, nesta condição experimental, a dispersão relativa do sinal de amplitude foi mais pronunciada do que a da frequência de piscada.</p>
+<p>A frequência de pico da FFT foi de 11,667 Hz, não coincidindo exatamente com a frequência nominal nem com a frequência média calculada no domínio do tempo. Essa diferença é esperada, pois a análise espectral depende da janela de observação, da discretização temporal e das perturbações impostas ao sinal. Assim, os valores mostrados nesta figura devem ser entendidos como resultados de uma condição experimental particular, e não como valores universais do sistema.</p>
+</section>
+</section>
+<section id="experimento-1-frequência-amplitude-e-ciclo-de-trabalho" class="level2" data-number="16.9">
+<h2 data-number="16.9" class="anchored" data-anchor-id="experimento-1-frequência-amplitude-e-ciclo-de-trabalho"><span class="header-section-number">16.9</span> Experimento 1 — frequência, amplitude e ciclo de trabalho</h2>
+<p>Comece com ruídos zerados e PWM de 30%. Utilize as configurações a seguir; para frequências rápidas, use apenas a simulação nesta atividade.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: right;">ON (ms)</th>
+<th style="text-align: right;">OFF (ms)</th>
+<th style="text-align: right;">Frequência nominal (Hz)</th>
+<th style="text-align: right;">Fração ON (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">1000</td>
+<td style="text-align: right;">0,5</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">500</td>
+<td style="text-align: right;">500</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">250</td>
+<td style="text-align: right;">750</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">25</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">50</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">50</td>
+</tr>
+</tbody>
+</table>
+<p>Compare as duas configurações de 1 Hz. A frequência é a mesma, mas a duração ON e a média ao longo do ciclo são distintas. Depois, mantenha 500 ms ON e 500 ms OFF e varie o PWM de 10% a 50%, observando o LED externo. O LED interno deve indicar somente os estados ON/OFF.</p>
+</section>
+<section id="experimento-2-flutuação-e-repetibilidade" class="level2" data-number="16.10">
+<h2 data-number="16.10" class="anchored" data-anchor-id="experimento-2-flutuação-e-repetibilidade"><span class="header-section-number">16.10</span> Experimento 2 — flutuação e repetibilidade</h2>
+<p>Fixe 500 ms ON, 500 ms OFF e PWM de 50%. Execute os quatro ensaios separadamente; aguarde pelo menos 20 ciclos completos para cada configuração, exporte o CSV e anote os indicadores. Os resultados devem ser obtidos pelo aprendiz, não preenchidos antecipadamente.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Ensaio</th>
+<th style="text-align: right;">Ruído temporal (±%)</th>
+<th style="text-align: right;">Ruído de amplitude (± p.p.)</th>
+<th style="text-align: right;"><span class="math inline">\(\overline f\)</span> (Hz)</th>
+<th style="text-align: right;"><span class="math inline">\(s_f\)</span> (Hz)</th>
+<th style="text-align: right;"><span class="math inline">\(\overline D\)</span> (%)</th>
+<th style="text-align: right;"><span class="math inline">\(s_D\)</span> (p.p.)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">A — referência</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">B — temporal</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">C — amplitude</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">D — combinado</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<p>Discuta por que o desvio de frequência aumenta principalmente no ensaio B e o desvio de amplitude no C. Os desvios podem não ser exatamente nulos em A, devido à temporização e à representação digital. Ao calcular frequências individuais como <span class="math inline">\(1/T_i\)</span>, a média dessas frequências não precisa ser igual ao inverso do período médio. A limitação do PWM entre 0 e 100% também pode modificar a média das amplitudes perto dos extremos.</p>
+</section>
+<section id="experimento-3-fourier-e-condicionamento" class="level2" data-number="16.11">
+<h2 data-number="16.11" class="anchored" data-anchor-id="experimento-3-fourier-e-condicionamento"><span class="header-section-number">16.11</span> Experimento 3 — Fourier e condicionamento</h2>
+<p>Com ruídos zerados e frequência de 1 Hz, compare o espectro para 500/500 ms e 250/750 ms. Identifique o pico fundamental e a presença ou redução dos harmônicos pares. Depois, introduza ruído temporal e de amplitude: observe a dispersão espectral e a redução da regularidade do sinal.</p>
+<p>Ative <em>Filtro visual (5 ciclos)</em>. A curva de amplitude passa a apresentar a média móvel dos cinco últimos estados ON (ou menos, no início do registro). O envelope ON/OFF continua preservado. Compare o aspecto temporal antes e depois do filtro: o LED físico, as estatísticas e a FFT permanecem baseados nos comandos originais. O recurso não é um filtro elétrico nem reduz o ruído efetivamente aplicado ao LED.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+SUGESTÃO
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ol type="1">
+<li><em>Periodicidade:</em> mantenha a frequência fixa e altere a razão ON/OFF. Explique o efeito sobre o espectro.</li>
+<li><em>Repetibilidade:</em> repita o ensaio B com os mesmos parâmetros e compare as estatísticas.</li>
+<li><em>Resolução:</em> identifique a diferença entre o incremento disponível no painel (1 p.p. de PWM) e o código digital de 8 bits.</li>
+<li><em>Limite de observação:</em> compare a representação temporal de piscadas lentas e rápidas no modo simulado. Por que os instrumentos podem revelar fenômenos não distinguidos pelo olho?</li>
+<li><em>Integração:</em> proponha uma montagem com LDR (JSLDR) ou BH1750 (JSLume) para investigar a resposta óptica média. Considere a resposta temporal do sensor antes de pretender resolver a portadora.</li>
+</ol>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+APROFUNDANDO…
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="metrologia-a-ciência-das-medições" class="level2" data-number="16.12">
+<h2 data-number="16.12" class="anchored" data-anchor-id="metrologia-a-ciência-das-medições"><span class="header-section-number">16.12</span> Metrologia: a ciência das medições</h2>
+<p>A <strong>metrologia</strong> é a ciência das medições e de suas aplicações, conforme o Vocabulário Internacional de Metrologia (VIM). Seus fundamentos abrangem a definição do mensurando (a grandeza que se pretende medir), a escolha dos procedimentos e instrumentos, a calibração, a rastreabilidade metrológica e a avaliação da incerteza. Uma medição não se resume à indicação numérica de um instrumento: sua interpretação depende das condições experimentais, da unidade empregada, das referências utilizadas e da qualidade da informação produzida. A sensibilidade, a resolução, a faixa de medição, a estabilidade e a precisão são características que ajudam a compreender o desempenho dos sistemas de medição. Esses parâmetros usados em metrologia científica e industrial podem ser visualizados na <a href="#fig-jsplink_metroFig" class="quarto-xref">Figura&nbsp;<span>16.5</span></a>.</p>
+<div id="fig-jsplink_metroFig" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_metroFig-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/circuit/jsplink_metroFig.png" class="img-fluid figure-img" style="width:70.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_metroFig-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.5: Alguns parâmetros metrológicos para caracterização de instrumentos científicos industriais.
+</figcaption>
+</figure>
+</div>
+<p>A análise estatística permite investigar a dispersão de resultados obtidos em condições especificadas. A média (<a href="#eq-jsplink-media" class="quarto-xref">Equação&nbsp;<span>16.5</span></a>), o desvio-padrão amostral (<a href="#eq-jsplink-desvio" class="quarto-xref">Equação&nbsp;<span>16.6</span></a>) e o coeficiente de variação (<a href="#eq-jsplink-cv" class="quarto-xref">Equação&nbsp;<span>16.7</span></a>) descrevem aspectos complementares dessa dispersão. Para <span class="math inline">\(n\)</span> observações independentes, obtidas sob condições estáveis e representativas de uma mesma grandeza, a incerteza padrão da média por avaliação do tipo A pode ser estimada pela <a href="#eq-jsplink-tipoa" class="quarto-xref">Equação&nbsp;<span>16.8</span></a>. Essa contribuição não representa necessariamente toda a incerteza de medição, que pode incluir efeitos da resolução, da calibração, das condições ambientais e de outras fontes. Uma pequena dispersão também não garante exatidão, pois os resultados podem apresentar um desvio sistemático em relação a uma referência.</p>
+<p><span id="eq-jsplink-tipoa"><span class="math display">\[
+u_A(\overline{x})=\frac{s_x}{\sqrt{n}}.
+\tag{16.8}\]</span></span></p>
+<p>No JSPlink, a introdução deliberada de flutuações temporais e de amplitude permite investigar a repetibilidade dos comandos do gerador: o aprendiz pode aumentar a dispersão mantendo aproximadamente constante o valor nominal de excitação, desde que não haja efeitos significativos de saturação ou limitação. O multímetro e o osciloscópio complementam essa investigação ao fornecer indicações independentes da tensão e da temporização elétrica. A comparação entre os valores programados e essas indicações constitui uma oportunidade de discutir erros de indicação, sensibilidade e limites instrumentais. Sem um sensor óptico caracterizado, entretanto, as estatísticas dos comandos PWM não permitem determinar a exatidão ou a incerteza da intensidade luminosa emitida pelo LED.</p>
+<p>Segue na <a href="#fig-jsplink_metro" class="quarto-xref">Figura&nbsp;<span>16.6</span></a> um resumo para alguns parâmetros metrológicos espelhados qualitativamente no JSPlink.</p>
+<div id="fig-jsplink_metro" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_metro-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/circuit/jsplink_metro.png" class="img-fluid figure-img" style="width:45.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_metro-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.6: Parâmetros de caracterização metrológica e sua atuação no JSPlink.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="processamento-digital-de-sinais-dsp" class="level2" data-number="16.13">
+<h2 data-number="16.13" class="anchored" data-anchor-id="processamento-digital-de-sinais-dsp"><span class="header-section-number">16.13</span> Processamento digital de sinais (DSP)</h2>
+<p>O <strong>processamento digital de sinais</strong> (<em>Digital Signal Processing</em>, DSP) compreende métodos matemáticos e computacionais empregados para representar, modificar e extrair informações de sinais digitais. Em uma cadeia convencional de instrumentação, um fenômeno físico pode ser convertido por um transdutor em um sinal elétrico, posteriormente amostrado e quantizado por um conversor analógico-digital. Para amostragem uniforme, os instantes de aquisição são descritos pela <a href="#eq-jsplink-amostragem" class="quarto-xref">Equação&nbsp;<span>16.9</span></a>, em que <span class="math inline">\(T_s\)</span> é o intervalo de amostragem e <span class="math inline">\(f_s\)</span> a frequência de amostragem. Para um sinal limitado em banda, a reconstrução ideal exige uma taxa superior ao dobro da maior frequência presente, conforme o critério de Nyquist. No JSPlink, diferentemente dessa cadeia convencional, a sequência digital do envelope é reconstruída a partir dos eventos de acionamento registrados pelo Arduino, sem aquisição direta da forma de onda elétrica ou óptica.</p>
+<p><span id="eq-jsplink-amostragem"><span class="math display">\[
+x[n]=x(nT_s),\qquad f_s=\frac{1}{T_s},\qquad f_s&gt;2f_{\max}.
+\tag{16.9}\]</span></span></p>
+<p>Uma das ferramentas fundamentais do DSP é a transformada discreta de Fourier (DFT), que representa uma sequência de <span class="math inline">\(N\)</span> amostras por componentes complexas associadas a diferentes frequências. A <a href="#eq-jsplink-dft" class="quarto-xref">Equação&nbsp;<span>16.10</span></a> define essa transformação, na qual <span class="math inline">\(k\)</span> é o índice da componente espectral e <span class="math inline">\(j\)</span> é a unidade imaginária (<span class="math inline">\(j^2=-1\)</span>). A transformada rápida de Fourier (FFT) é um algoritmo eficiente para calcular a DFT. No JSPlink, sua aplicação ao envelope reconstruído, após remoção da média e janelamento, permite investigar a frequência fundamental, os harmônicos e a distribuição espectral decorrente das flutuações. A frequência correspondente ao índice <span class="math inline">\(k\)</span> é <span class="math inline">\(k f_s/N\)</span>; a interpretação dos resultados depende da duração da observação e da taxa de amostragem adotada.</p>
+<p><span id="eq-jsplink-dft"><span class="math display">\[
+X[k]=\sum_{n=0}^{N-1}x[n]\,e^{-j2\pi kn/N},\qquad k=0,1,\ldots,N-1.
+\tag{16.10}\]</span></span></p>
+<p>Outra aplicação importante do DSP é o condicionamento digital, que pode reduzir flutuações indesejadas ou evidenciar características relevantes do sinal. A média móvel é um exemplo de filtro que suaviza variações rápidas, embora também possa atenuar mudanças reais e introduzir atraso na resposta. No JSPlink, esse procedimento atua exclusivamente na representação visual das amplitudes de ciclos sucessivos, sem modificar os comandos enviados ao LED, as estatísticas originais ou o espectro calculado. A comparação entre os domínios do tempo e da frequência e entre a visualização original e a suavizada permite compreender que o processamento modifica a representação da informação, mas não substitui a qualidade da aquisição nem recupera automaticamente informações físicas que não foram medidas.</p>
+</section>
+<section id="análise-de-fourier" class="level2" data-number="16.14">
+<h2 data-number="16.14" class="anchored" data-anchor-id="análise-de-fourier"><span class="header-section-number">16.14</span> Análise de Fourier</h2>
+<p>Um sinal retangular ideal, de amplitude <span class="math inline">\(A\)</span> e fração ON <span class="math inline">\(d_b\)</span>, pode ser representado por uma componente contínua e componentes periódicas de frequências múltiplas de <span class="math inline">\(f_0\)</span>. O valor médio e a amplitude de pico do harmônico de ordem <span class="math inline">\(k\)</span> são:</p>
+<p><span id="eq-jsplink-fourier"><span class="math display">\[
+A_0=A d_b,\qquad A_k=\frac{2A}{k\pi}\left|\sin(k\pi d_b)\right|,\quad k=1,2,3,\ldots
+\tag{16.11}\]</span></span></p>
+<p>Para <span class="math inline">\(d_b=0,5\)</span>, os harmônicos pares se anulam no modelo ideal. Para <span class="math inline">\(d_b=0,25\)</span>, por exemplo, o segundo harmônico não se anula. No JSPlink, <span class="math inline">\(A\)</span> é o percentual PWM durante ON e não a amplitude instantânea de tensão da portadora.</p>
+<p>O painel emprega uma transformada rápida de Fourier (FFT) de 4096 pontos. A sequência uniformemente espaçada é reconstruída dos eventos temporais do Arduino, com remoção da média e aplicação de janela Hann. A janela de observação é adaptada à frequência nominal, entre os limites implementados no script; a separação entre frequências discretas é <span class="math inline">\(\Delta f=1/T_{\mathrm{obs}}\)</span>, sendo <span class="math inline">\(T_{\mathrm{obs}}\)</span> a duração dessa janela. A frequência de Nyquist é <span class="math inline">\(f_s/2\)</span>, com <span class="math inline">\(f_s\)</span> a taxa de amostragem da reconstrução. A resolução do espectro depende da janela, da duração e da natureza do sinal; interpolar os eventos não cria novas medições físicas.</p>
+<p>O espectro representa o <em>envelope PWM</em>, sem a componente contínua, e não os pulsos reais de aproximadamente 490 Hz. O terceiro gráfico apresenta a reconstrução ideal da portadora para o último comando ON (<a href="#fig-jsplink_res" class="quarto-xref">Figura&nbsp;<span>16.4</span></a>). Perturbações temporais podem alargar picos e distribuir energia espectral; as de amplitude também alteram a distribuição de componentes. O pico mais alto não constitui, por si só, uma estimativa exata da frequência fundamental.</p>
+</section>
+<section id="propriedades-metrológicas-do-gerador" class="level2" data-number="16.15">
+<h2 data-number="16.15" class="anchored" data-anchor-id="propriedades-metrológicas-do-gerador"><span class="header-section-number">16.15</span> Propriedades metrológicas do gerador</h2>
+<p>A metrologia distingue características de um sistema de medição das características de um gerador. O quadro a seguir interpreta os indicadores do JSPlink à luz do Vocabulário Internacional de Metrologia (VIM).</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Propriedade</th>
+<th style="text-align: left;">Interpretação no JSPlink</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Precisão e repetibilidade</td>
+<td style="text-align: left;">Dispersão das amplitudes e dos tempos registrados em condições fixas; não avaliação da precisão óptica.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Sensibilidade</td>
+<td style="text-align: left;">Inclinação nominal do modelo elétrico durante ON: <span class="math inline">\(d\overline V/dD=V_H/100\)</span>, ou 50 mV/p.p. para 5 V. Não é sensibilidade de um sensor.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Resolução</td>
+<td style="text-align: left;">O comando de 8 bits possui 256 códigos (0–255), separados nominalmente por <span class="math inline">\(100/255\approx0,392\)</span> p.p. A interface usa incremento de 1 p.p.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Resolução temporal</td>
+<td style="text-align: left;"><code>micros()</code> apresenta granularidade nominal de 4 µs no Nano clássico a 16 MHz; a temporização efetiva deve ser investigada.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Faixa nominal de ajuste</td>
+<td style="text-align: left;">0–100% PWM; tempos ON e OFF de 5–5000 ms; frequências nominais de 0,1–100 Hz.</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Limiar e zona morta</td>
+<td style="text-align: left;">Não determinados opticamente. Exigem definição da resposta detectável e procedimento de observação ou medição.</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Exatidão e incerteza</td>
+<td style="text-align: left;">Não determinadas somente pela telemetria; requerem referência, modelo de medição e avaliação das contribuições relevantes.</td>
+</tr>
+</tbody>
+</table>
+<p>O desvio-padrão caracteriza dispersão, não a totalidade da incerteza de medição. Sob hipóteses de independência e estabilidade, <span class="math inline">\(s/\sqrt{n}\)</span> pode estimar a incerteza padrão da média por avaliação do tipo A. Essa expressão não deve ser aplicada indiscriminadamente a observações correlacionadas, transientes ou amostras de estados ON e OFF misturados.</p>
+</section>
+<section id="instrumentação-científica-cadeia-de-informação" class="level2" data-number="16.16">
+<h2 data-number="16.16" class="anchored" data-anchor-id="instrumentação-científica-cadeia-de-informação"><span class="header-section-number">16.16</span> Instrumentação científica: cadeia de informação</h2>
+<p>O JSPlink reúne geração de estímulo, conversão eletro-óptica e registro digital de eventos. A <a href="#fig-jsplink_fluxo" class="quarto-xref">Figura&nbsp;<span>16.7</span></a> distingue o ramo físico do ramo de informação: o Arduino aciona o LED e registra os instantes e códigos de saída; o JSPlotly transforma esses eventos em gráficos e estatísticas. Não existe sensor fechando a cadeia de medição óptica.</p>
+<div id="fig-jsplink_fluxo" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_fluxo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/circuito/jsplink_fluxo.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_fluxo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.7: Cadeia de geração e informação do JSPlink. A telemetria do Arduino alimenta o painel, enquanto a emissão luminosa permanece sem medição independente.
+</figcaption>
+</figure>
+</div>
+<p>O protótipo é, assim, uma plataforma didática de instrumentação científica: fundamenta-se em fenômenos físicos conhecidos, parâmetros quantitativos, procedimentos reprodutíveis e análise de dados. Seu caráter de gerador permite investigar os conceitos que, nos capítulos anteriores, foram aplicados a instrumentos de medição. Para determinar uma grandeza física independentemente do comando, deve-se definir o mensurando e utilizar um instrumento apropriado. Por exemplo, o osciloscópio mede a tensão elétrica em função do tempo, enquanto um sensor óptico pode medir uma grandeza associada à luz emitida, se adequadamente caracterizado.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="Uso de multímetro">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Uso de multímetro
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Com o circuito da <a href="#fig-jsplink_circ" class="quarto-xref">Figura&nbsp;<span>16.2</span></a>, é possível investigar experimentalmente a relação entre o PWM e a tensão média. Use a função <em>V DC</em> (tensão contínua), ponta preta em COM e GND, ponta vermelha na entrada V e em D9. A conexão é em paralelo, e o resistor do LED permanece instalado. Não use a entrada A/mA para medir tensão.</p>
+<ol type="1">
+<li>Configure o PWM em 100% e os ruídos em zero. Use ON de 5000 ms e OFF de 500 ms. Durante um intervalo ON, registre a tensão alta <span class="math inline">\(V_H\)</span>; durante OFF, observe o retorno ao nível baixo. Se o multímetro não estabilizar em cinco segundos, registre essa limitação.</li>
+<li>Mantendo os tempos, repita para 25%, 50% e 75% de PWM. Registre leituras durante ON, depois compare com <a href="#eq-jsplink-vpwm" class="quarto-xref">Equação&nbsp;<span>16.2</span></a>. O multímetro deve ser capaz de indicar a componente média do sinal PWM na escala DC; sua resposta pode depender da taxa de atualização e do método de medida.</li>
+<li>Se as leituras forem estáveis, estime a inclinação entre dois pontos de excitação <span class="math inline">\(D_1\)</span> e <span class="math inline">\(D_2\)</span>:</li>
+</ol>
+<p><span id="eq-jsplink-sens"><span class="math display">\[
+S_{\mathrm{exp}}=\frac{\overline V_2-\overline V_1}{D_2-D_1}.
+\tag{16.12}\]</span></span></p>
+<p>Compare em V/p.p. com <span class="math inline">\(V_H/100\)</span>. Isso caracteriza a relação comando–tensão nas condições do ensaio, não constitui calibração óptica.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: right;">PWM (%)</th>
+<th style="text-align: right;"><span class="math inline">\(\overline V_{\mathrm{ON}}\)</span> nominal para 5 V</th>
+<th style="text-align: right;">Tensão medida (V)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">1,25</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">2,50</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">3,75</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">5,00</td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<p><em>OBS:</em> valores teóricos, não medições realizadas. A leitura durante o ciclo completo pode diferir substancialmente da leitura durante ON. Um multímetro não necessariamente resolve a forma dos pulsos individuais.</p>
+<p>A <a href="#fig-jsplink_mult" class="quarto-xref">Figura&nbsp;<span>16.8</span></a> apresenta um resultado para PWM (5000 ms ON, 2010 ms OFF), e com a tensão média entre o pino D9 e o GND foi de aproximadamente <em>2,623 V</em>.</p>
+<div id="fig-jsplink_mult" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_mult-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jsplink/fotos/jsplink_mult.jpeg" class="img-fluid figure-img" style="width:60.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_mult-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.8: Tensão média de um sinal PWM entre D9 e GND durante o intervalo ON de 5 s e OFF de 2s e com JSPlink rodando ao fundo.
+</figcaption>
+</figure>
+</div>
+<p>Considerando um sinal PWM ideal com amplitude máxima de aproximadamente 5,0 V, a tensão média pode ser estimada por <a href="#eq-jsplink-vmed" class="quarto-xref">Equação&nbsp;<span>16.13</span></a>.</p>
+<p><span id="eq-jsplink-vmed"><span class="math display">\[
+\overline{V}=V_{\max}\,\frac{D}{100}
+\tag{16.13}\]</span></span></p>
+<p>Substituindo-se o valor medido experimentalmente, obtém-se um duty cycle efetivo de aproximadamente 52,46%, conforme <a href="#eq-jsplink-duty-exp" class="quarto-xref">Equação&nbsp;<span>16.14</span></a>.</p>
+<p><span id="eq-jsplink-duty-exp"><span class="math display">\[
+D \approx 100\cdot\frac{2,623}{5,0}=52,46\%
+\tag{16.14}\]</span></span></p>
+<p>Esse resultado é coerente com o funcionamento do PWM, no qual o microcontrolador alterna rapidamente entre 0 e 5 V, enquanto o multímetro, em modo de tensão contínua, indica aproximadamente o valor médio do sinal. Assim, a medida experimental reforça a interpretação do brilho do LED como consequência do ciclo de trabalho aplicado ao pino D9.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="Uso de osciloscópio">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Uso de osciloscópio
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Para esse teste, utilize somente a montagem de baixa tensão oferecida pela porta USB de um notebook fora da tomada (bateria), por segurança. Para o ensaios:</p>
+<ol type="1">
+<li>Com um osciloscópio de bolso, como o DSO-152, ou equivalente, conecte a referência da sonda ao GND do Nano e a ponta ao D9;</li>
+<li>Verifique a configuração de atenuação da sonda e os limites de entrada do instrumento;</li>
+<li>Em osciloscópios aterrados, confirme a referência comum antes de ligar a garra; não a conecte a D9 ou a outro nó ativo.</li>
+</ol>
+<section id="ensaio-a-envelope-de-piscada" class="level3" data-number="16.16.1">
+<h3 data-number="16.16.1" class="anchored" data-anchor-id="ensaio-a-envelope-de-piscada"><span class="header-section-number">16.16.1</span> Ensaio A — envelope de piscada</h3>
+<ol type="1">
+<li>Ajuste ON e OFF em 500 ms, PWM em 100% e ruídos zerados;</li>
+<li>Configure acoplamento DC, escala vertical inicial de 2 V/div e base de tempo de aproximadamente 200 ms/div, conforme os recursos do instrumento;</li>
+<li>Utilize disparo por borda de subida, próximo a 2,5 V;</li>
+<li>Meça a duração dos níveis alto e baixo e calcule <span class="math inline">\(f_0\)</span> pela <a href="#eq-jsplink-blink" class="quarto-xref">Equação&nbsp;<span>16.1</span></a>. Compare com o gráfico temporal e a telemetria.</li>
+</ol>
+</section>
+<section id="ensaio-b-portadora-pwm" class="level3" data-number="16.16.2">
+<h3 data-number="16.16.2" class="anchored" data-anchor-id="ensaio-b-portadora-pwm"><span class="header-section-number">16.16.2</span> Ensaio B — portadora PWM</h3>
+<ol type="1">
+<li>Ajuste ON em 5000 ms, OFF em 500 ms e PWM em 50%;</li>
+<li>Durante ON, reduza a base de tempo para aproximadamente 0,5 ms/div, mantendo o acoplamento DC;</li>
+<li>Observe o trem de pulsos, determine o período <span class="math inline">\(T_p\)</span> e a duração alta <span class="math inline">\(t_H\)</span>. Estime:</li>
+</ol>
+<p><span id="eq-jsplink-portadora"><span class="math display">\[
+f_p=\frac{1}{T_p},\qquad D_{\mathrm{exp}}=100\frac{t_H}{T_p}.
+\tag{16.15}\]</span></span></p>
+<p>Para uma portadora nominal de 490 Hz, espera-se <span class="math inline">\(T_p\approx2,04\)</span> ms. Em 50%, <span class="math inline">\(t_H\)</span> fica próximo de 1,02 ms. Repita com 25% e 75%, observando que a duração alta muda enquanto a frequência portadora permanece aproximadamente constante. Compare o oscilograma real com a representação ideal da portadora no JSPlink. Não interprete a FFT do envelope como espectro do oscilograma elétrico completo.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Grandeza</th>
+<th style="text-align: left;">Referência nominal</th>
+<th style="text-align: left;">Medida no osciloscópio</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Período de piscada (ensaio A)</td>
+<td style="text-align: left;">1 s</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Frequência de piscada</td>
+<td style="text-align: left;">1 Hz</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Período da portadora (ensaio B)</td>
+<td style="text-align: left;">2,04 ms</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Frequência da portadora</td>
+<td style="text-align: left;">490 Hz</td>
+<td style="text-align: left;"></td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Ciclo de trabalho da portadora</td>
+<td style="text-align: left;">50%</td>
+<td style="text-align: left;"></td>
+</tr>
+</tbody>
+</table>
+<p>As escalas propostas são pontos de partida, não resultados obtidos no DSO-152. Ajuste-as conforme o instrumento e registre suas limitações. Se houver função de medidas automáticas, compare-a com a estimativa manual pela grade ou cursores.</p>
+<p>A <a href="#fig-jsplink_oscilo" class="quarto-xref">Figura&nbsp;<span>16.9</span></a> apresenta dois sinais condicionados pelo JSPlink e monitorados por um osciloscópio portátil.</p>
+<div id="fig-jsplink_oscilo" class="quarto-layout-panel">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jsplink_oscilo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell" style="flex-basis: 50.0%;justify-content: flex-start;">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="../figuras/jsplink/fotos/jsplink_oscilo1.jpeg" class="img-fluid figure-img" style="width:90.0%"></p>
+<figcaption>JSPlink: ON 5000 ms, OFF 2010 ms, ruído temporal e de amplitude ausentes.</figcaption>
+</figure>
+</div>
+</div>
+<div class="quarto-layout-cell" style="flex-basis: 50.0%;justify-content: flex-start;">
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="../figuras/jsplink/fotos/jsplink_oscilo2.jpeg" class="img-fluid figure-img" style="width:90.0%"></p>
+<figcaption>JSPlink: ON 20 ms, OFF 10 ms, ruído temporal e de amplitude ao máximo.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jsplink_oscilo-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;16.9: Observações com JSPlink com sinal condicionado e observação em osciloscópio DSO-152. Note a equivalência entre o sinal observado na tela do notebook e na tela do DSO.
+</figcaption>
+</figure>
+</div>
+<p>Em suma, observe que o multímetro não resolve a estrutura temporal rápida da portadora PWM; ele fornece, em primeira aproximação, a tensão média do sinal. Já um osciloscópio permite observar diretamente os pulsos e a frequência da modulação.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-warning no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Aviso
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Segurança experimental:</strong> não olhe diretamente para o LED, não utilize LEDs de alta potência nesta montagem e não exponha pessoas fotossensíveis a cintilação. Explore frequências rápidas no modo simulado. Desenergize o circuito antes de alterar conexões. Use apenas as tensões baixas previstas, confira as referências elétricas dos instrumentos e nunca conecte a garra de terra do osciloscópio a um nó ativo.</p>
+</div>
+</div>
+<!---## Encerrando o ArdBook
+
+Começamos fazendo um LED piscar. Ao final, o mesmo componente permite investigar a geração de sinais, a representação digital, a dispersão estatística, a análise espectral e os limites da observação. A passagem de um comando programado para uma afirmação quantitativa sobre um fenômeno físico exige uma cadeia de informação claramente definida, procedimentos experimentais e avaliação da qualidade dos resultados. É nessa passagem que a prototipagem se aproxima da instrumentação científica.
+
+## Referências
+
+- Arduino. [Arduino Nano — documentação e pinagem](https://docs.arduino.cc/hardware/nano/).
+- Arduino. [Use PWM output with Arduino](https://support.arduino.cc/hc/en-us/articles/9350537961500-Use-PWM-output-with-Arduino).
+- Arduino. [analogWrite() — referência](https://docs.arduino.cc/language-reference/en/functions/analog-io/analogWrite/).
+- Arduino. [micros() — referência](https://docs.arduino.cc/language-reference/en/functions/time/micros/).
+- BRASIL. Vocabulário Internacional de Metrologia (VIM). Link: https://www.gov.br/inmetro/pt-br/assuntos/metrologia-cientifica/recursos-para-a-comunidade/publicacoes/documentos-tecnicos-em-metrologia/vim_2012.pdf/view.
+- JCGM. *International vocabulary of metrology — Basic and general concepts and associated terms (VIM)*, 3ª ed., JCGM 200:2012. [DOI](https://doi.org/10.59161/JCGM200-2012); [versão anotada](https://jcgm.bipm.org/vim/en/index.html).
+- Smith, S. W. *The Scientist and Engineer's Guide to Digital Signal Processing*. [Texto eletrônico](https://www.dspguide.com/). --->
+
+
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../capitulos/jsamp.html" class="pagination-link" aria-label="JSAmp: amperimetria digital e instrumentação autônoma">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../apendice.html" class="pagination-link" aria-label="Apêndice: componentes, formatos e extensões">
+        <span class="nav-page-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

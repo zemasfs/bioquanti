@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.7.22">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>12&nbsp; JSpH: medidas de pH com leitura remota (IoT) – Arduino e JSPlotly</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../">
+<link href="../capitulos/jsturb.html" rel="next">
+<link href="../capitulos/jscond.html" rel="prev">
+<script src="../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../site_libs/quarto-html/popper.min.js"></script>
+<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-7b4406b7675125bc2ba204020e191172.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../site_libs/bootstrap/bootstrap-a6de7af39d0256c7bcc1e0790152b0fe.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "Nenhum resultado",
+    "search-matching-documents-text": "documentos correspondentes",
+    "search-copy-link-title": "Copiar link para a busca",
+    "search-hide-matches-text": "Esconder correspondências adicionais",
+    "search-more-match-text": "mais correspondência neste documento",
+    "search-more-matches-text": "mais correspondências neste documento",
+    "search-clear-button-title": "Limpar",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancelar",
+    "search-submit-button-title": "Enviar",
+    "search-label": "Procurar"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN") {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="../book.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../capitulos/jsph.html"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Procurar" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="../">Arduino e JSPlotly</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Procurar"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Apresentação</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../preparacao.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Preparação: Arduino, JSPlotly e segurança</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsblink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">JSBlink: aquisição de dados com LED integrado</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsldr.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">JSLDR: leitura analógica LDR (sensor de luz)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsdist.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">JSDist: distância por ultrassom com HC-SR04</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsmotion.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">JSMotion: aceleração e inclinação com MPU6050</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsservo.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">JSServo: controle de posição com SG90</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jspulse.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">JSPulse: frequência cardíaca com MAX30102</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jslume.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">JSLume: iluminância com BH1750 e JSPlotly</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsbalance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">JSBalance: massa e força com célula de carga e HX711</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jscond.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsph.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsturb.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsvolt.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">JSVolt: voltimetria digital e instrumentação virtual</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsamp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">JSAmp: amperimetria digital e instrumentação autônoma</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../capitulos/jsplink.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">JSPlink: um pouco de análise de sinais e metrologia</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../apendice.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Apêndice: componentes, formatos e extensões</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Índice</h2>
+   
+  <ul>
+  <li><a href="#referências" id="toc-referências" class="nav-link active" data-scroll-target="#referências"><span class="header-section-number">12.14</span> Referências</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">JSpH: medidas de pH com leitura remota (IoT)</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+CONTEXTO <img src="../figuras/icons/tronco_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>O JSpH é um protótipo educacional de pHmetro digital que associa um eletrodo combinado de vidro, um condicionador analógico PH-4502C, um ESP32 DevKit V1 e o ambiente JSPlotly. Diferentemente dos protótipos exclusivamente conectados por USB, este instrumento disponibiliza as aquisições por uma rede Wi-Fi própria, permitindo que um navegador em um celular ou computador desempenhe o papel de interface instrumental. Trata-se de uma implementação local de instrumentação em rede (<code>IoT - Internet das Coisas</code>), sem necessidade de roteador, nuvem ou conexão externa para o transporte dos dados.</p>
+<p><strong>Depois de explorar, você consegue:</strong></p>
+<ul>
+<li>explicar a transdução potenciométrica e a equação de Nernst;</li>
+<li>distinguir o potencial do eletrodo, a tensão condicionada e o código ADC;</li>
+<li>montar e testar o divisor resistivo e o filtro RC;</li>
+<li>adquirir dados via USB e Wi-Fi no JSPlotly;</li>
+<li>calibrar o pHmetro e interpretar sensibilidade, dispersão e limitações metrológicas;</li>
+<li>investigar a resposta temporal com o painel e instrumentos complementares.</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-default callout-important no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+FUNDAMENTOS <img src="../figuras/icons/ramo_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="medidas-de-ph" class="level2" data-number="12.1">
+<h2 data-number="12.1" class="anchored" data-anchor-id="medidas-de-ph"><span class="header-section-number">12.1</span> Medidas de pH</h2>
+<p>O mensurando é o pH da solução, definido em termos da atividade do íon hidrogênio, <span class="math inline">\(a_{\mathrm{H}^+}\)</span>, uma grandeza adimensional:</p>
+<p><span id="eq-jsph-def"><span class="math display">\[
+\mathrm{pH}=-\log_{10}a_{\mathrm{H}^+}
+\tag{12.1}\]</span></span></p>
+<p>O eletrodo responde à atividade iônica por meio de uma diferença de potencial. O condicionador converte essa resposta de alta impedância em uma tensão adequada à aquisição; o ESP32 digitaliza o sinal e o JavaScript determina o pH mediante calibração. Assim, o mensurando é transduzido no eletrodo e estimado numericamente no software. O protótipo não constitui um pHmetro certificado.</p>
+</section>
+<section id="potenciometria-e-equação-de-nernst" class="level2" data-number="12.2">
+<h2 data-number="12.2" class="anchored" data-anchor-id="potenciometria-e-equação-de-nernst"><span class="header-section-number">12.2</span> Potenciometria e equação de Nernst</h2>
+<p>Para uma resposta ideal, adotando uma convenção de polaridade em que o potencial decresce com o pH, a equação de Nernst pode ser escrita como</p>
+<p><span id="eq-jsph-nernst"><span class="math display">\[
+E=E^0-\frac{RT\ln 10}{F}\mathrm{pH},
+\tag{12.2}\]</span></span></p>
+<p>em que <span class="math inline">\(E\)</span> e <span class="math inline">\(E^0\)</span> são expressos em V, <span class="math inline">\(R=8{,}314\ \mathrm{J\,mol^{-1}\,K^{-1}}\)</span>, <span class="math inline">\(T\)</span> é a temperatura absoluta e <span class="math inline">\(F\approx96485\ \mathrm{C\,mol^{-1}}\)</span>. O módulo da sensibilidade ideal do eletrodo é aproximadamente 59,16 mV por unidade de pH a 25 °C. A polaridade efetiva depende da configuração de medição.</p>
+<p>A membrana de vidro apresenta alta impedância elétrica, exigindo um estágio de entrada apropriado. O módulo condicionador pode introduzir ganho, inversão e deslocamento de nível; portanto, a inclinação medida em sua saída PO não deve ser confundida com a sensibilidade nernstiana do eletrodo isolado. A temperatura afeta tanto a resposta eletroquímica quanto o pH dos tampões. O JSpH não realiza compensação automática de temperatura: recomenda-se registrar a temperatura e utilizar os valores de referência dos tampões nessa condição.</p>
+</section>
+<section id="adequação-e-digitalização-do-sinal" class="level2" data-number="12.3">
+<h2 data-number="12.3" class="anchored" data-anchor-id="adequação-e-digitalização-do-sinal"><span class="header-section-number">12.3</span> Adequação e digitalização do sinal</h2>
+<p>Para uma fonte de baixa impedância e ADC idealmente não carregando o divisor, a tensão no GPIO34 é</p>
+<p><span id="eq-jsph-divisor"><span class="math display">\[
+V_{\mathrm{ADC}}=V_{\mathrm{PO}}\frac{R_2}{R_1+R_2},\qquad
+\widehat V_{\mathrm{PO}}=2V_{\mathrm{ADC}}.
+\tag{12.3}\]</span></span></p>
+<p>Com resistores iguais, uma saída de 5 V corresponde nominalmente a 2,5 V no ADC. A reconstrução de PO é uma estimativa: tolerâncias resistivas, impedância de saída do condicionador e erros do ADC podem introduzir desvios. O capacitor de 100 nF forma um filtro passa-baixas cujo equivalente ideal é</p>
+<p><span id="eq-jsph-rc"><span class="math display">\[
+R_{\mathrm{Th}}=R_1\parallel R_2=5\ \mathrm{k\Omega},\qquad
+\tau=R_{\mathrm{Th}}C=0{,}50\ \mathrm{ms},\qquad
+f_c=\frac{1}{2\pi\tau}\approx318\ \mathrm{Hz}.
+\tag{12.4}\]</span></span></p>
+<p>Esse filtro atua sobretudo sobre perturbações rápidas; não é um filtro antialiasing adequado para a sequência de resultados de 4 Hz. A média de leituras no firmware também reduz parte do ruído. O GPIO34 pertence ao ADC1 do ESP32 clássico e pode ser utilizado simultaneamente ao Wi-Fi. A resolução nominal de 12 bits fornece 4096 códigos, mas a resolução efetiva e a exatidão dependem da atenuação, ruído e calibração do ADC. O firmware emprega <code>analogReadMilliVolts()</code> para estimar a tensão, sem pressupor uma relação ideal entre o código bruto e 3,3 V.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-caution no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+MONTAGEM <img src="../figuras/icons/folha_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="componentes" class="level2" data-number="12.4">
+<h2 data-number="12.4" class="anchored" data-anchor-id="componentes"><span class="header-section-number">12.4</span> Componentes</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Componente</th>
+<th>Especificação</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Microcontrolador</td>
+<td>ESP32 DevKit V1, ESP-WROOM-32</td>
+</tr>
+<tr class="even">
+<td>Condicionador</td>
+<td>PH-4502C com conector BNC</td>
+</tr>
+<tr class="odd">
+<td>Sensor</td>
+<td>Eletrodo combinado de pH</td>
+</tr>
+<tr class="even">
+<td>Resistores</td>
+<td>2 × 10 kΩ</td>
+</tr>
+<tr class="odd">
+<td>Capacitor</td>
+<td>100 nF cerâmico</td>
+</tr>
+<tr class="even">
+<td>Alimentação</td>
+<td>USB de 5 V, notebook ou fonte USB adequada</td>
+</tr>
+<tr class="odd">
+<td>Outros</td>
+<td>Protoboard, jumpers, suporte, recipientes e tampões</td>
+</tr>
+</tbody>
+</table>
+<div id="fig-jspH_esp32" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspH_esp32-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspH/fotos/jspH_esp32.jpeg" class="img-fluid figure-img" style="width:40.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspH_esp32-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;12.1: Montagem do protótipo apresentando a microplaca ESP32 e módulo PH-4502C em protoboard, divisor resistivo e capacitor.
+</figcaption>
+</figure>
+</div>
+<p>O arranjo da <a href="#fig-jspH_esp32" class="quarto-xref">Figura&nbsp;<span>12.1</span></a> requer apenas uma alimentação. O regulador do DevKit fornece 3,3 V ao ESP32, enquanto o módulo é alimentado pelo VIN/5V da placa, se este disponibilizar a tensão USB. Verifique a tensão nesse pino, inclusive sob carga, pois existem variantes do DevKit. Não aplique 5 V diretamente ao GPIO34 nem combine fontes independentes no VIN e USB.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Terminal</th>
+<th>Conexão</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>V+ do PH-4502C</td>
+<td>VIN/5V do ESP32 (verificado com multímetro)</td>
+</tr>
+<tr class="even">
+<td>G do PH-4502C</td>
+<td>GND comum</td>
+</tr>
+<tr class="odd">
+<td>PO</td>
+<td>R1 de 10 kΩ</td>
+</tr>
+<tr class="even">
+<td>Outra extremidade de R1</td>
+<td>Nó de aquisição: GPIO34 (D34), R2 e C1</td>
+</tr>
+<tr class="odd">
+<td>R2 de 10 kΩ e C1 de 100 nF</td>
+<td>Do nó de aquisição ao GND, em paralelo</td>
+</tr>
+<tr class="even">
+<td>DO e TO</td>
+<td>Não conectados</td>
+</tr>
+</tbody>
+</table>
+<div id="fig-jspH_circ" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspH_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspH/circ/jspH_circ.png" class="img-fluid figure-img" style="width:100.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspH_circ-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;12.2: Esquema funcional da alimentação e do condicionamento externo. O capacitor está em paralelo com R2. Os rótulos indicam conexões elétricas, não posições físicas dos pinos.
+</figcaption>
+</figure>
+</div>
+</section>
+<section id="sketch" class="level2" data-number="12.5">
+<h2 data-number="12.5" class="anchored" data-anchor-id="sketch"><span class="header-section-number">12.5</span> Sketch</h2>
+<p>Instale o pacote de placas ESP32 da Espressif no Arduino IDE, selecione a placa ESP32 para o ensaio; neste, foi selecionada a <em>ESP32 Dev Module</em> e a porta detectada. O endereço do índice de placas, caso necessário, é <code>https://espressif.github.io/arduino-esp32/package_esp32_index.json</code>. Use monitor serial a 115200 baud. O sketch abaixo reproduz a aquisição e o protocolo do firmware diagnóstico; a página inicial é simplificada para facilitar a leitura do código. O firmware alternativo com painel embarcado está disponível abaixo.</p>
+<div class="code-with-filename">
+<div class="code-with-filename-file">
+<pre><strong>JSpH.ino</strong></pre>
+</div>
+<div class="sourceCode" id="cb1" data-filename="JSpH.ino"><pre class="sourceCode cpp code-with-copy"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;WiFi.h&gt;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="pp">#include </span><span class="im">&lt;WebServer.h&gt;</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">int</span> PINO_PH <span class="op">=</span> <span class="dv">34</span><span class="op">;</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">int</span> N_AMOSTRAS <span class="op">=</span> <span class="dv">32</span><span class="op">;</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="at">const</span> <span class="dt">unsigned</span> <span class="dt">long</span> INTERVALO_MS <span class="op">=</span> <span class="dv">250</span><span class="op">;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">unsigned</span> <span class="dt">long</span> ultimoEnvio <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">float</span> adc <span class="op">=</span> <span class="dv">0</span><span class="op">,</span> vADC <span class="op">=</span> <span class="dv">0</span><span class="op">,</span> vPO <span class="op">=</span> <span class="dv">0</span><span class="op">,</span> tempo <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>WebServer server<span class="op">(</span><span class="dv">80</span><span class="op">);</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> adquirir<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">uint32_t</span> somaADC <span class="op">=</span> <span class="dv">0</span><span class="op">,</span> somaMV <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> N_AMOSTRAS<span class="op">;</span> i<span class="op">++)</span> <span class="op">{</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    somaADC <span class="op">+=</span> analogRead<span class="op">(</span>PINO_PH<span class="op">);</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    somaMV <span class="op">+=</span> analogReadMilliVolts<span class="op">(</span>PINO_PH<span class="op">);</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    delay<span class="op">(</span><span class="dv">2</span><span class="op">);</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>  adc <span class="op">=</span> somaADC <span class="op">/</span> <span class="dt">float</span><span class="op">(</span>N_AMOSTRAS<span class="op">);</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  vADC <span class="op">=</span> somaMV <span class="op">/</span> <span class="op">(</span><span class="fl">1000.0</span> <span class="op">*</span> N_AMOSTRAS<span class="op">);</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  vPO <span class="op">=</span> <span class="fl">2.0</span> <span class="op">*</span> vADC<span class="op">;</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  tempo <span class="op">=</span> millis<span class="op">()</span> <span class="op">/</span> <span class="fl">1000.0</span><span class="op">;</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> enviarDados<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>  String json <span class="op">=</span> <span class="st">"{</span><span class="sc">\"</span><span class="st">t</span><span class="sc">\"</span><span class="st">:"</span> <span class="op">+</span> String<span class="op">(</span>tempo<span class="op">,</span> <span class="dv">3</span><span class="op">);</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>  json <span class="op">+=</span> <span class="st">",</span><span class="sc">\"</span><span class="st">adc</span><span class="sc">\"</span><span class="st">:"</span> <span class="op">+</span> String<span class="op">(</span>adc<span class="op">,</span> <span class="dv">2</span><span class="op">);</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>  json <span class="op">+=</span> <span class="st">",</span><span class="sc">\"</span><span class="st">vADC</span><span class="sc">\"</span><span class="st">:"</span> <span class="op">+</span> String<span class="op">(</span>vADC<span class="op">,</span> <span class="dv">4</span><span class="op">);</span></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a>  json <span class="op">+=</span> <span class="st">",</span><span class="sc">\"</span><span class="st">vPO</span><span class="sc">\"</span><span class="st">:"</span> <span class="op">+</span> String<span class="op">(</span>vPO<span class="op">,</span> <span class="dv">4</span><span class="op">)</span> <span class="op">+</span> <span class="st">"}"</span><span class="op">;</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>  server<span class="op">.</span>sendHeader<span class="op">(</span><span class="st">"Cache-Control"</span><span class="op">,</span> <span class="st">"no-store"</span><span class="op">);</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>  server<span class="op">.</span>sendHeader<span class="op">(</span><span class="st">"Access-Control-Allow-Origin"</span><span class="op">,</span> <span class="st">"*"</span><span class="op">);</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>  server<span class="op">.</span>send<span class="op">(</span><span class="dv">200</span><span class="op">,</span> <span class="st">"application/json"</span><span class="op">,</span> json<span class="op">);</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> setup<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>begin<span class="op">(</span><span class="dv">115200</span><span class="op">);</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>  analogReadResolution<span class="op">(</span><span class="dv">12</span><span class="op">);</span></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>  analogSetPinAttenuation<span class="op">(</span>PINO_PH<span class="op">,</span> ADC_11db<span class="op">);</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>  WiFi<span class="op">.</span>mode<span class="op">(</span>WIFI_AP<span class="op">);</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a>  WiFi<span class="op">.</span>softAP<span class="op">(</span><span class="st">"JSpH-ArdBook"</span><span class="op">,</span> <span class="st">"ardbook123"</span><span class="op">);</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>print<span class="op">(</span><span class="st">"IP: "</span><span class="op">);</span> Serial<span class="op">.</span>println<span class="op">(</span>WiFi<span class="op">.</span>softAPIP<span class="op">());</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>  adquirir<span class="op">();</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>  server<span class="op">.</span>on<span class="op">(</span><span class="st">"/"</span><span class="op">,</span> <span class="op">[](){</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>    server<span class="op">.</span>send<span class="op">(</span><span class="dv">200</span><span class="op">,</span> <span class="st">"text/html"</span><span class="op">,</span> <span class="st">"&lt;h1&gt;JSpH&lt;/h1&gt;&lt;a href='/data'&gt;Dados JSON&lt;/a&gt;"</span><span class="op">);</span></span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>  <span class="op">});</span></span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>  server<span class="op">.</span>on<span class="op">(</span><span class="st">"/data"</span><span class="op">,</span> enviarDados<span class="op">);</span></span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>  server<span class="op">.</span>begin<span class="op">();</span></span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>  Serial<span class="op">.</span>println<span class="op">(</span><span class="st">"t,adc,vADC,vPO"</span><span class="op">);</span></span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>  server<span class="op">.</span>handleClient<span class="op">();</span></span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(</span>millis<span class="op">()</span> <span class="op">-</span> ultimoEnvio <span class="op">&gt;=</span> INTERVALO_MS<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>    ultimoEnvio <span class="op">=</span> millis<span class="op">();</span></span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a>    adquirir<span class="op">();</span></span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a>    Serial<span class="op">.</span>printf<span class="op">(</span><span class="st">"</span><span class="sc">%.3f</span><span class="st">,</span><span class="sc">%.2f</span><span class="st">,</span><span class="sc">%.4f</span><span class="st">,</span><span class="sc">%.4f\n</span><span class="st">"</span><span class="op">,</span> tempo<span class="op">,</span> adc<span class="op">,</span> vADC<span class="op">,</span> vPO<span class="op">);</span></span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+</div>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+EXPERIMENTO <img src="../figuras/icons/flor_bg.png" class="img-fluid" style="width:7.0%">
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="operação-do-painel-jsplotly" class="level2" data-number="12.6">
+<h2 data-number="12.6" class="anchored" data-anchor-id="operação-do-painel-jsplotly"><span class="header-section-number">12.6</span> Operação do painel JSPlotly</h2>
+<p>Carregue o arquivo <a href="../apps/JSpH.js">JSpH</a> no editor Ace e pressione <em>Add</em>. O painel é inserido abaixo do editor. Há três modalidades de operação: Demo (dados sintéticos), USB (Web Serial, quando suportado pelo navegador) e Wi-Fi.</p>
+<p>Para o modo Wi-Fi, conecte o celular ou computador à rede <code>JSpH-ArdBook</code>, senha experimental <code>ardbook123</code>. <strong>Aceite permanecer conectado mesmo sem internet</strong>. No navegador, <code>http://192.168.4.1/data</code> retorna um objeto JSON contendo <code>t</code>, <code>adc</code>, <code>vADC</code> e <code>vPO</code>. No painel JSPlotly, mantenha <code>http://192.168.4.1</code> no campo de endereço e pressione <strong>Wi-Fi</strong>. O ensaio foi realizado com JSPlotly servido localmente no Android pelo endereço de loopback <code>127.0.0.1</code>; a comunicação com o ESP32 ocorreu pela rede Wi-Fi. Uma página pública HTTPS pode enfrentar bloqueios de conteúdo misto ou de acesso à rede local. O cabeçalho CORS não elimina essas restrições. A senha e a abertura CORS são conveniências de bancada, não uma configuração recomendada para exposição pública.</p>
+<p>O firmware adquire aproximadamente a cada 250 ms; o cliente Wi-Fi consulta o último registro aproximadamente a cada 500 ms, mais a latência de comunicação. Assim, nem todas as aquisições do ESP32 chegam ao cliente Wi-Fi. O tempo exibido é o tempo do microcontrolador, e não o instante de chegada ao navegador. Em USB, feche o monitor serial antes de selecionar a porta no JSPlotly.</p>
+<p>O arquivo <a href="../apps/JSpH_offline.html">JSpH_offline</a> oferece uma interface independente, com gráficos SVG quando Plotly não está disponível. O firmware alternativo pode servir o painel diretamente na rede local; essa variante não foi validada pelas capturas deste ensaio. A exportação HTML interativa utiliza Plotly por CDN e não é garantida sem internet.</p>
+</section>
+<section id="calibração-instrumental" class="level2" data-number="12.7">
+<h2 data-number="12.7" class="anchored" data-anchor-id="calibração-instrumental"><span class="header-section-number">12.7</span> Calibração instrumental</h2>
+<p>A calibração de um potenciômetro de hidrogênio, vulgo <em><code>pHâmetro</code></em>, dá-se pelo uso de soluções tamponadas; ou seja, soluções que mantém o pH estável por longo período. Assim, utilize tampões de referência conhecidos. Enxágue o eletrodo entre soluções, remova suavemente o excesso de líquido sem esfregar a membrana e aguarde a estabilização. Informe o pH de cada tampão na temperatura do ensaio e pressione <em>Capturar 1</em>, <em>Capturar 2</em> e, opcionalmente, <em>Capturar 3</em>. Cada captura corresponde à média das últimas dez leituras recebidas. Pressione <em>Calibrar</em> para determinar os coeficientes da transformação</p>
+<p><span id="eq-jsph-cal"><span class="math display">\[
+\widehat{\mathrm{pH}}=a\widehat V_{\mathrm{PO}}+b.
+\tag{12.5}\]</span></span></p>
+<p>Para dois pontos, <span class="math inline">\(a=(\mathrm{pH}_2-\mathrm{pH}_1)/(V_2-V_1)\)</span> e <span class="math inline">\(b=\mathrm{pH}_1-aV_1\)</span>. Para três pontos, o software utiliza mínimos quadrados ordinários, com <span class="math inline">\(x_i=\widehat V_{\mathrm{PO},i}\)</span> e <span class="math inline">\(y_i=\mathrm{pH}_i\)</span>:</p>
+<p><span id="eq-jsph-mmq"><span class="math display">\[
+a=\frac{\sum_i(x_i-\bar x)(y_i-\bar y)}{\sum_i(x_i-\bar x)^2},\qquad b=\bar y-a\bar x.
+\tag{12.6}\]</span></span></p>
+<p>O coeficiente de determinação é</p>
+<p><span id="eq-jsph-r2"><span class="math display">\[
+R^2=1-\frac{\sum_i(y_i-ax_i-b)^2}{\sum_i(y_i-\bar y)^2}.
+\tag{12.7}\]</span></span></p>
+<p>Com apenas dois pontos distintos, a reta os interpola e <span class="math inline">\(R^2=1\)</span> por construção: isso não demonstra linearidade, exatidão ou qualidade metrológica. A calibração é específica da sessão e da fonte de dados; ao mudar de modalidade, recalibre. Antes da calibração, o painel não apresenta pH. O botão Limpar remove o histórico, mas não os coeficientes; Zerar calibração remove os pontos e a reta. O histórico retido é recalculado ao aplicar uma nova calibração. Exporte os dados antes de mudar as condições experimentais.</p>
+</section>
+<section id="resultado-experimental-calibração-de-dois-pontos-via-wi-fi" class="level2" data-number="12.8">
+<h2 data-number="12.8" class="anchored" data-anchor-id="resultado-experimental-calibração-de-dois-pontos-via-wi-fi"><span class="header-section-number">12.8</span> Resultado experimental: calibração de dois pontos via Wi-Fi</h2>
+<p>Um experimento realizado com tampões de pH 4,00 e 7,00 e apresentado abaixo.</p>
+<div id="fig-jspH_ensaio" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspH_ensaio-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspH/fotos/jspH_ensaio.jpeg" class="img-fluid figure-img" style="width:65.0%">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspH_ensaio-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;12.3: Protótipo experimental apresentando eletrodo de pH comercial sustentado por suporte de bancada e interface JSPlotly em dispositivo Android ao fundo. O painel JSpH é executado no JSPlotly em dispositivo Android, conectado à rede do ESP32. A calibração é apresentada com tampões de pH 4 e 7 e gráficos temporais do potencial condicionado estimado e do pH recalculado.
+</figcaption>
+</figure>
+</div>
+<p>O painel do JSpH que aparece na <a href="#fig-jspH_ensaio" class="quarto-xref">Figura&nbsp;<span>12.3</span></a> é representado antes e após a calibração na <a href="#fig-jspH_calibra" class="quarto-xref">Figura&nbsp;<span>12.4</span></a> abaixo.</p>
+<div id="fig-jspH_calibra" class="quarto-layout-panel">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-jspH_calibra-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell-subref quarto-layout-cell" data-ref-parent="fig-jspH_calibra" style="flex-basis: 100.0%;justify-content: flex-start;">
+<div id="fig-jspH_res_uncalib" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-subfloat-fig figure">
+<div aria-describedby="fig-jspH_res_uncalib-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspH/result/jspH_res_uncalib.jpeg" class="img-fluid figure-img" style="width:100.0%" data-ref-parent="fig-jspH_calibra">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-subfloat-caption quarto-subfloat-fig" id="fig-jspH_res_uncalib-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+(a) Print de tela de tablet Android apresentando o JSpH antes da calibração.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="quarto-layout-row">
+<div class="quarto-layout-cell-subref quarto-layout-cell" data-ref-parent="fig-jspH_calibra" style="flex-basis: 100.0%;justify-content: flex-start;">
+<div id="fig-jsp_res_calib" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-subfloat-fig figure">
+<div aria-describedby="fig-jsp_res_calib-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="../figuras/jspH/result/jsp_res_calib.jpeg" class="img-fluid figure-img" style="width:100.0%" data-ref-parent="fig-jspH_calibra">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-subfloat-caption quarto-subfloat-fig" id="fig-jsp_res_calib-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+(b) Print de tela após a calibração com tampões de pH 4,00 e 7,00 (vide gráfico à direita).
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-jspH_calibra-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figura&nbsp;12.4: Ensaio de calibração para JSpH por rede WiFi própria, mostrando o painel antes (A) e depois (B) da calibração com 2 valores de pH utilizando soluções tampão.
+</figcaption>
+</figure>
+</div>
+<p>A <a href="#fig-jspH_calibra" class="quarto-xref">Figura&nbsp;<span>12.4</span></a> documenta potenciais capturados de 2,1740 V para pH 4 e 1,8136 V para pH 7. O painel apresentou a equação <span class="math inline">\(\mathrm{pH}=-8{,}32408\widehat V_{\mathrm{PO}}+22{,}09673\)</span>, com <span class="math inline">\(R^2=1{,}00000\)</span>. Pequenas diferenças ao recalcular a reta a partir das tensões exibidas decorrem do arredondamento dos valores na interface.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Grandeza</th>
+<th style="text-align: right;">Resultado exibido</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>ADC bruto</td>
+<td style="text-align: right;">948,6</td>
+</tr>
+<tr class="even">
+<td>Tensão no GPIO34</td>
+<td style="text-align: right;">0,9061 V</td>
+</tr>
+<tr class="odd">
+<td>PO estimado</td>
+<td style="text-align: right;">1,8121 V</td>
+</tr>
+<tr class="even">
+<td>pH instantâneo</td>
+<td style="text-align: right;">7,01</td>
+</tr>
+<tr class="odd">
+<td>Média ± desvio-padrão (pH)</td>
+<td style="text-align: right;">7,01 ± 0,006</td>
+</tr>
+<tr class="even">
+<td>Sensibilidade do sistema condicionado (aproximada)</td>
+<td style="text-align: right;">−120,1 mV/pH</td>
+</tr>
+</tbody>
+</table>
+<p>A diferença entre os potenciais dos dois tampões é <span class="math inline">\(2{,}1740-1{,}8136=0{,}3604\ \mathrm{V}\)</span> para uma variação de três unidades de pH. Assim, a inclinação experimental na representação potencial versus pH é</p>
+<p><span id="eq-jsph-sens-exp"><span class="math display">\[
+S_{\mathrm{cond}}=\frac{1{,}8136-2{,}1740}{7-4}=-0{,}12013\ \mathrm{V/pH}.
+\tag{12.8}\]</span></span></p>
+<p>Aplicando a reta exibida ao PO instantâneo de 1,8121 V, estima-se pH 7,0127, coerente com o valor de 7,01 mostrado na interface. O desvio de aproximadamente 0,01 unidade em relação ao tampão nominal de pH 7 não é uma determinação independente da exatidão, pois esse tampão foi utilizado no ajuste.</p>
+<p>A sensibilidade em tensão é o inverso de <span class="math inline">\(a\)</span>, aproximadamente −0,1201 V/pH; seu módulo é cerca de duas vezes o da resposta nernstiana ideal a 25 °C. Essa comparação é apenas ilustrativa: não se conhece aqui a temperatura do ensaio nem o ganho efetivo do condicionador, e PO é reconstruído a partir do ADC. Não se pode concluir que a eficiência do eletrodo seja superior a 100%.</p>
+<p>Os gráficos apresentam um patamar próximo de pH 4, transientes intermediários e um novo patamar próximo de pH 7. O comportamento é compatível com a transferência do eletrodo entre soluções, mas a captura não permite atribuir cada perturbação a uma causa específica nem determinar o tempo de resposta. A inversão entre os gráficos decorre da inclinação negativa da <a href="#eq-jsph-cal" class="quarto-xref">Equação&nbsp;<span>12.5</span></a>. O resultado 7,01 é obtido junto a um ponto utilizado na própria calibração: não constitui uma validação independente de exatidão.</p>
+</section>
+<section id="experimento-1-simulação-e-calibração" class="level2" data-number="12.9">
+<h2 data-number="12.9" class="anchored" data-anchor-id="experimento-1-simulação-e-calibração"><span class="header-section-number">12.9</span> Experimento 1 — Simulação e calibração</h2>
+<p>Selecione Demo, escolha pH 4, aguarde dez leituras e capture o primeiro ponto. Repita em pH 7 e 10. Calibre inicialmente com dois pontos e depois com três. Compare os coeficientes, os gráficos e a dispersão. Os resultados são sintéticos e não representam a caracterização física do eletrodo.</p>
+</section>
+<section id="experimento-2-calibração-e-verificação-independente" class="level2" data-number="12.10">
+<h2 data-number="12.10" class="anchored" data-anchor-id="experimento-2-calibração-e-verificação-independente"><span class="header-section-number">12.10</span> Experimento 2 — Calibração e verificação independente</h2>
+<p>Calibre com tampões de pH 4 e 7. Enxágue e transfira o eletrodo para outro tampão conhecido, preferencialmente situado no intervalo calibrado e não utilizado no ajuste. Compare a média com a referência e calcule o erro <span class="math inline">\(e=\bar y-\mathrm{pH}_{\mathrm{ref}}\)</span>. Repita as imersões. Se utilizar pH 10 como verificação de uma calibração 4–7, explicite que se trata de extrapolação. Depois, investigue a calibração de três pontos. Não utilize água destilada como padrão de pH 7: sua baixa força iônica e a absorção de CO₂ dificultam a medida.</p>
+</section>
+<section id="experimento-3-resposta-temporal-e-instrumentação-em-rede" class="level2" data-number="12.11">
+<h2 data-number="12.11" class="anchored" data-anchor-id="experimento-3-resposta-temporal-e-instrumentação-em-rede"><span class="header-section-number">12.11</span> Experimento 3 — Resposta temporal e instrumentação em rede</h2>
+<p>Com a calibração ativa, transfira o eletrodo entre tampões, registrando o instante da transferência. Determine os patamares e estime o tempo necessário para alcançar 90% da variação final, quando houver aquisição temporal suficiente. Compare a sequência USB com a sequência Wi-Fi em ensaios equivalentes, observando os intervalos de tempo e eventuais perdas. Exporte o CSV para análise posterior.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+APROFUNDANDO…
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<section id="esp32-x-outras-microplacas" class="level2" data-number="12.12">
+<h2 data-number="12.12" class="anchored" data-anchor-id="esp32-x-outras-microplacas"><span class="header-section-number">12.12</span> ESP32 X outras microplacas</h2>
+<p>A escolha do ESP32 DevKit V1 para a construção do JSpH fundamentou-se principalmente em seu baixo custo, ampla disponibilidade comercial e capacidade nativa de comunicação Wi-Fi, características que favorecem a democratização da instrumentação científica e a exploração de conceitos relacionados à Internet das Coisas (IoT). Entretanto, embora o ESP32 clássico disponha de conversores analógico-digitais (ADC) de 12 bits e dois conversores digital-analógicos (DAC) de 8 bits, seu desempenho analógico apresenta limitações relacionadas à linearidade, ao ruído eletrônico e à variabilidade da tensão de referência entre dispositivos. Tais características demandam cuidados adicionais com o condicionamento analógico, a filtragem digital e a calibração instrumental, constituindo, inclusive, oportunidades de exploração didática de conceitos metrológicos.</p>
+<p>Para aplicações científicas com maiores exigências metrológicas, plataformas como o Arduino UNO R4 WiFi e o Arduino Nano 33 IoT constituem alternativas interessantes, embora geralmente apresentem custo de aquisição mais elevado. O primeiro, baseado no microcontrolador Renesas RA4M1, dispõe de ADC de até 14 bits e DAC de 12 bits, enquanto o segundo, baseado no SAMD21, oferece ADC de 12 bits e DAC de 10 bits. Ambas as plataformas utilizam um módulo dedicado à comunicação sem fio, separando funcionalmente a aquisição analógica das operações de radiofrequência. Essas características podem favorecer a construção de instrumentos científicos mais robustos, especialmente em aplicações eletroanalíticas que envolvam tanto a aquisição de pequenos sinais quanto a geração controlada de potenciais elétricos. Ressalta-se, contudo, que uma maior resolução nominal dos conversores não garante, isoladamente, maior exatidão, sendo indispensável a caracterização experimental de toda a cadeia instrumental.</p>
+</section>
+<section id="metrologia-e-processamento-digital" class="level2" data-number="12.13">
+<h2 data-number="12.13" class="anchored" data-anchor-id="metrologia-e-processamento-digital"><span class="header-section-number">12.13</span> Metrologia e processamento digital</h2>
+<p>O painel do JSpH apresenta média e desvio-padrão amostral dos últimos 20 resultados disponíveis, quando há calibração válida. Para <span class="math inline">\(n\)</span> resultados de pH, temos</p>
+<p><span id="eq-jsph-estat"><span class="math display">\[
+\bar y=\frac{1}{n}\sum_{i=1}^{n}y_i,\qquad
+s_y=\sqrt{\frac{\sum_{i=1}^{n}(y_i-\bar y)^2}{n-1}}.
+\tag{12.9}\]</span></span></p>
+<p>A dispersão de 0,006 unidade de pH caracteriza a estabilidade de curto prazo da sequência exibida, não a incerteza total da medição. Para uma avaliação metrológica mais completa, devem ser considerados os tampões, temperatura, deriva, repetibilidade entre imersões, erros de ADC e condicionamento e a incerteza dos coeficientes de calibração. O número de casas decimais da interface não determina a resolução efetiva.</p>
+<p>A aquisição opera em diferentes escalas temporais: leituras internas separadas por aproximadamente 2 ms mais o tempo de conversão, média de 32 leituras, atualização do firmware a cada 250 ms e consulta HTTP a cada cerca de 500 ms. O código ADC e a tensão em milivolts são obtidos por chamadas distintas, não pela mesma conversão individual. A média reduz flutuações rápidas, mas também suaviza transientes. A janela gráfica mantém os últimos 300 pontos e o histórico de exportação CSV até 20 mil registros; o HTML exporta a janela gráfica. O CSV contém tempo, ADC, tensão, PO estimado e pH recalculado. Registre também a equação, os tampões e a temperatura em separado.</p>
+</section>
+</div>
+</div>
+<div class="callout callout-style-default callout-tip no-icon callout-titled" title="Uso de multímetro">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Uso de multímetro
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Por se tratar de um <code>potenciômetro de hidrogênio</code>, nada mais coerente do que se avaliar o potencial medido por um multímetro. Assim, meça as tensões VIN, V+ do módulo, PO e GPIO34 em relação ao GND comum. Compare PO e GPIO34 com a <a href="#eq-jsph-divisor" class="quarto-xref">Equação&nbsp;<span>12.3</span></a> e com os valores do painel.</p>
+<p>Não meça diretamente o eletrodo de vidro com um multímetro convencional. No ensaio preliminar, antes da instalação dos resistores, o software indicou cerca de 2,862 V no GPIO34 e calculou indevidamente 5,724 V para PO. Após instalar o divisor e capacitor, o GPIO34 passou a indicar cerca de 0,958 V e PO estimado 1,916 V. Essa comparação documenta a necessidade de coerência entre montagem e modelo de conversão; não comprova por si só a razão real do divisor, pois a tensão de saída mudou e não houve medição independente registrada. Nunca repita deliberadamente a ligação direta de uma saída de 5 V ao ADC.</p>
+</div>
+</div>
+<div class="callout callout-style-default callout-warning no-icon callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Aviso
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>Cuidados e limitações:</strong> Mantenha o eletrodo em solução de armazenamento recomendada pelo fabricante, normalmente à base de KCl; não o armazene em água destilada. Evite derramamentos sobre a eletrônica. O protótipo destina-se a atividades educacionais, não a análises clínicas, controle regulatório ou decisões que exijam rastreabilidade comprovada. A comunicação Wi-Fi local e a calibração de dois pontos foram demonstradas; ainda se requerem ensaios de exatidão independente, temperatura, linearidade e estabilidade prolongada.</p>
+</div>
+</div>
+<section id="referências" class="level2" data-number="12.14">
+<h2 data-number="12.14" class="anchored" data-anchor-id="referências"><span class="header-section-number">12.14</span> Referências</h2>
+<ul>
+<li>IUPAC. <em>Compendium of Chemical Terminology (Gold Book)</em>: <a href="https://goldbook.iupac.org/terms/view/P04524">pH</a>.</li>
+<li>Espressif Systems. <a href="https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html">Arduino-ESP32: API ADC</a>.</li>
+<li>Espressif Systems. <a href="https://docs.espressif.com/projects/arduino-esp32/en/latest/api/wifi.html">Arduino-ESP32: API Wi-Fi</a>.</li>
+<li>MDN Web Docs. <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API">Web Serial API</a>.</li>
+<li>Plotly. <a href="https://plotly.com/javascript/">JavaScript graphing library</a>.</li>
+</ul>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copiada");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copiada");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+        const codeEl = trigger.previousElementSibling.cloneNode(true);
+        for (const childEl of codeEl.children) {
+          if (isCodeAnnotation(childEl)) {
+            childEl.remove();
+          }
+        }
+        return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="../capitulos/jscond.html" class="pagination-link" aria-label="JSCond: condutivimetria e sólidos dissolvidos em solução">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">JSCond: condutivimetria e sólidos dissolvidos em solução</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="../capitulos/jsturb.html" class="pagination-link" aria-label="JSTurb: turbidimetria com módulo sensor">
+        <span class="nav-page-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">JSTurb: turbidimetria com módulo sensor</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
