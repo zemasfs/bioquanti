@@ -1,0 +1,350 @@
+// =====================================================================
+// ArdBook — JSMotion v2 | MPU6050 + Arduino Nano + JSPlotly
+// Versão com painel acoplado ao ecrã do JSPlotly, mantendo o Ace ao lado.
+// Carregue este TXT no editor Ace do JSPlotly e EXECUTE.
+// Requer Plotly.js, Web Serial e sketch JSMotion.ino (115200 baud).
+// Formato serial: ms,ax_g,ay_g,az_g,roll_deg,pitch_deg
+// =====================================================================
+(async () => {
+  'use strict';
+
+  const ROOT_ID = 'jsmotion-rightpanel-v2';
+  const STYLE_ID = 'jsmotion-rightpanel-style-v2';
+
+  if (window.__jsmotionCleanup) await window.__jsmotionCleanup();
+  document.getElementById(ROOT_ID)?.remove();
+  document.getElementById(STYLE_ID)?.remove();
+
+  if (!('serial' in navigator)) {
+    alert('JSMotion: Web Serial indisponível. Use Chrome/Edge em localhost ou HTTPS.');
+    return;
+  }
+  if (typeof Plotly === 'undefined') {
+    alert('JSMotion: Plotly.js não encontrado. Abra o JSPlotly padrão.');
+    return;
+  }
+
+  const style = document.createElement('style');
+  style.id = STYLE_ID;
+  style.textContent = `
+    #${ROOT_ID}{
+      position:fixed; z-index:2147482000; background:#f6f8fb; color:#17314f;
+      border:1px solid #b7c7d8; border-radius:12px; box-shadow:0 8px 30px rgba(23,49,79,.18);
+      overflow:hidden; display:flex; flex-direction:column; font:13px system-ui,Arial,sans-serif;
+    }
+    #${ROOT_ID} *{box-sizing:border-box}
+    #${ROOT_ID} .jm-head{
+      background:#1d5f95; color:#fff; padding:10px 12px; display:flex;
+      align-items:center; justify-content:space-between; gap:10px;
+    }
+    #${ROOT_ID} .jm-head strong{font-size:15px}
+    #${ROOT_ID} .jm-body{padding:10px; overflow:auto; flex:1; min-height:0}
+    #${ROOT_ID} .jm-controls{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px}
+    #${ROOT_ID} button{
+      background:#fff; color:#17426f; border:1px solid #aac0d5; border-radius:6px;
+      padding:6px 10px; cursor:pointer; font-weight:600;
+    }
+    #${ROOT_ID} button:hover{background:#e8f2fb}
+    #${ROOT_ID} button:disabled{opacity:.55; cursor:not-allowed}
+    #${ROOT_ID} .jm-status{font-size:12px; color:#4c6078; flex:1; min-width:160px}
+    #${ROOT_ID} .jm-led{font-size:17px; vertical-align:middle; color:#c84b47}
+    #${ROOT_ID} .jm-values{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin-bottom:8px}
+    #${ROOT_ID} .jm-value{
+      border:1px solid #d3deea; background:#fff; border-radius:7px; padding:7px 4px;
+      text-align:center; min-width:0;
+    }
+    #${ROOT_ID} .jm-value b{display:block; font-size:18px; margin-top:2px; font-variant-numeric:tabular-nums}
+    #${ROOT_ID} .jm-value small{font-size:11px; color:#667a92}
+    #${ROOT_ID} .jm-plot{
+      width:100%; height:230px; background:#fff; border:1px solid #e0e8f1;
+      border-radius:8px; margin-top:8px;
+    }
+    #${ROOT_ID} .jm-foot{font-size:11px; color:#55697f; padding:8px 2px 2px}
+    #${ROOT_ID}.jm-stacked .jm-values{grid-template-columns:repeat(3,minmax(0,1fr))}
+    #${ROOT_ID}.jm-stacked{position:relative !important; left:auto !important; top:auto !important; width:min(98vw,1120px) !important; height:auto !important; margin:12px auto !important}
+    @media(max-width:900px){#${ROOT_ID} .jm-values{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  `;
+  document.head.appendChild(style);
+
+  const root = document.createElement('section');
+  root.id = ROOT_ID;
+  root.innerHTML = `
+    <header class="jm-head">
+      <strong>JSMotion — MPU6050</strong>
+      <span style="font-size:12px;opacity:.95">Aceleração e inclinação</span>
+    </header>
+    <div class="jm-body">
+      <div class="jm-controls">
+        <button id="jm-connect">Conectar</button>
+        <button id="jm-disconnect" disabled>Desconectar</button>
+        <button id="jm-clear">Limpar</button>
+        <span class="jm-status"><span class="jm-led" id="jm-led">●</span> <span id="jm-status">Desconectado</span></span>
+      </div>
+      <div class="jm-values">
+        <div class="jm-value">ax <small>(g)</small><b id="jm-ax">—</b></div>
+        <div class="jm-value">ay <small>(g)</small><b id="jm-ay">—</b></div>
+        <div class="jm-value">az <small>(g)</small><b id="jm-az">—</b></div>
+        <div class="jm-value">Roll <small>(°)</small><b id="jm-roll">—</b></div>
+        <div class="jm-value">Pitch <small>(°)</small><b id="jm-pitch">—</b></div>
+      </div>
+      <div id="jm-accel-plot" class="jm-plot"></div>
+      <div id="jm-angle-plot" class="jm-plot"></div>
+      <div class="jm-foot">
+        MPU6050: aceleração específica e inclinação estimada a partir do acelerômetro. Ao mover rapidamente, os ângulos podem ficar distorcidos. Layout pensado para manter o editor Ace visível ao lado.
+      </div>
+    </div>`;
+  document.body.appendChild(root);
+
+  const el = name => root.querySelector('#jm-' + name);
+  const accelDiv = el('accel-plot');
+  const angleDiv = el('angle-plot');
+
+  const config = {responsive:true, displaylogo:false, displayModeBar:false};
+  const colorsA = ['#1b77c5', '#d17b13', '#179165'];
+  const colorsB = ['#7b47bc', '#d94e64'];
+  const baseLayout = (title, yTitle) => ({
+    title:{text:title, font:{size:13}},
+    margin:{l:52, r:12, t:36, b:40},
+    paper_bgcolor:'#ffffff', plot_bgcolor:'#ffffff',
+    font:{family:'Arial, sans-serif', size:11, color:'#233951'},
+    xaxis:{title:'Tempo (s)', automargin:true, showgrid:true, gridcolor:'#edf2f7'},
+    yaxis:{title:yTitle, automargin:true, showgrid:true, gridcolor:'#edf2f7'},
+    legend:{orientation:'h', x:0, y:1.12},
+    uirevision:'JSMotion-v2'
+  });
+  const makeTraces = (names, colors) => names.map((name, i) => ({
+    x:[], y:[], name, mode:'lines', type:'scatter', line:{color:colors[i], width:2}
+  }));
+
+  await Promise.all([
+    Plotly.newPlot(accelDiv, makeTraces(['ax','ay','az'], colorsA), baseLayout('Aceleração × tempo', 'Aceleração (g)'), config),
+    Plotly.newPlot(angleDiv, makeTraces(['Roll','Pitch'], colorsB), baseLayout('Inclinação × tempo', 'Ângulo (°)'), config)
+  ]);
+
+  let port = null;
+  let reader = null;
+  let abort = false;
+  let reading = false;
+  let buffer = '';
+  let pending = [];
+  let startMs = null;
+  let lastMs = null;
+  let lastDraw = 0;
+  let closed = false;
+  const MAX_PONTOS = 450;
+
+  const setStatus = (msg, ok=false) => {
+    el('status').textContent = msg;
+    el('led').style.color = ok ? '#1ca466' : '#c84b47';
+  };
+  const setButtons = connected => {
+    el('connect').disabled = connected;
+    el('disconnect').disabled = !connected;
+  };
+  const fmt = v => Number.isFinite(v) ? v.toFixed(2) : '—';
+
+  async function draw(force=false) {
+    if (closed || !pending.length) return;
+    if (!force && performance.now() - lastDraw < 180) return;
+    lastDraw = performance.now();
+
+    const batch = pending.splice(0);
+    const xA = [[],[],[]], yA = [[],[],[]], xB = [[],[]], yB = [[],[]];
+    for (const p of batch) {
+      for (let i = 0; i < 3; i++) { xA[i].push(p.t); yA[i].push(p.v[i]); }
+      for (let i = 0; i < 2; i++) { xB[i].push(p.t); yB[i].push(p.v[i + 3]); }
+    }
+    await Plotly.extendTraces(accelDiv, {x:xA, y:yA}, [0,1,2], MAX_PONTOS);
+    await Plotly.extendTraces(angleDiv, {x:xB, y:yB}, [0,1], MAX_PONTOS);
+  }
+
+  function parseLine(line) {
+    line = line.trim();
+    if (!line || /^ms,ax_g/i.test(line)) return;
+    if (/^ERRO:/i.test(line)) {
+      setStatus(line, false);
+      return;
+    }
+    const a = line.split(',').map(Number);
+    if (a.length !== 6 || !a.every(Number.isFinite) || a[0] < 0) return;
+
+    if (lastMs !== null && a[0] < lastMs) startMs = a[0];
+    lastMs = a[0];
+    if (startMs === null) startMs = a[0];
+
+    const t = (a[0] - startMs) / 1000;
+    pending.push({t, v:a.slice(1)});
+
+    el('ax').textContent = fmt(a[1]);
+    el('ay').textContent = fmt(a[2]);
+    el('az').textContent = fmt(a[3]);
+    el('roll').textContent = fmt(a[4]);
+    el('pitch').textContent = fmt(a[5]);
+
+    if (pending.length > 1000) pending.splice(0, pending.length - 1000);
+  }
+
+  async function readLoop() {
+    const decoder = new TextDecoder();
+    try {
+      while (!abort && port?.readable) {
+        reader = port.readable.getReader();
+        try {
+          while (!abort) {
+            const {value, done} = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, {stream:true});
+            if (buffer.length > 8000) buffer = buffer.slice(-2000);
+            let pos;
+            while ((pos = buffer.indexOf('\n')) >= 0) {
+              parseLine(buffer.slice(0, pos));
+              buffer = buffer.slice(pos + 1);
+            }
+            await draw();
+          }
+        } finally {
+          try { reader.releaseLock(); } catch(_) {}
+          reader = null;
+        }
+        if (!abort) break;
+      }
+    } catch (e) {
+      if (!abort) setStatus('Leitura: ' + e.message, false);
+    } finally {
+      reading = false;
+      if (!abort && !closed) await disconnect();
+    }
+  }
+
+  async function connect() {
+    if (reading || closed) return;
+    try {
+      port = await navigator.serial.requestPort();
+      await port.open({baudRate:115200});
+      abort = false;
+      buffer = '';
+      startMs = null;
+      lastMs = null;
+      reading = true;
+      setButtons(true);
+      setStatus('Conectado — recebendo dados', true);
+      void readLoop();
+    } catch (e) {
+      setStatus(e.name === 'NotFoundError' ? 'Seleção cancelada' : 'Conexão: ' + e.message, false);
+      if (port && !port.readable) {
+        try { await port.close(); } catch(_) {}
+        port = null;
+      }
+    }
+  }
+
+  async function disconnect() {
+    abort = true;
+    if (reader) {
+      try { await reader.cancel(); } catch(_) {}
+    }
+    for (let i = 0; reader && i < 20; i++) {
+      await new Promise(r => setTimeout(r, 20));
+    }
+    if (port) {
+      try { await port.close(); } catch(_) {}
+      port = null;
+    }
+    reading = false;
+    setButtons(false);
+    if (!closed) setStatus('Desconectado', false);
+  }
+
+  async function clearPlots() {
+    pending = [];
+    startMs = null;
+    lastMs = null;
+    ['ax','ay','az','roll','pitch'].forEach(k => { el(k).textContent = '—'; });
+    await Promise.all([
+      Plotly.react(accelDiv, makeTraces(['ax','ay','az'], colorsA), baseLayout('Aceleração × tempo', 'Aceleração (g)'), config),
+      Plotly.react(angleDiv, makeTraces(['Roll','Pitch'], colorsB), baseLayout('Inclinação × tempo', 'Ângulo (°)'), config)
+    ]);
+  }
+
+  function findEditorRect() {
+    const candidates = [
+      document.querySelector('.ace_editor'),
+      document.getElementById('editor'),
+      document.querySelector('[class*="ace_editor"]')
+    ].filter(Boolean);
+
+    for (const c of candidates) {
+      const r = c.getBoundingClientRect();
+      if (r.width > 180 && r.height > 180) return r;
+    }
+    return null;
+  }
+
+  function placePanel() {
+    if (closed) return;
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const editorRect = findEditorRect();
+
+    if (editorRect && vw >= 1050) {
+      const gap = 14;
+      const left = Math.max(8, editorRect.right + gap);
+      const width = Math.max(380, vw - left - 10);
+      const top = Math.max(8, editorRect.top);
+      const height = Math.min(vh - top - 12, Math.max(440, editorRect.height));
+
+      root.classList.remove('jm-stacked');
+      root.style.position = 'fixed';
+      root.style.left = left + 'px';
+      root.style.top = top + 'px';
+      root.style.width = width + 'px';
+      root.style.height = height + 'px';
+      root.style.margin = '0';
+    } else {
+      root.classList.add('jm-stacked');
+      root.style.position = 'fixed';
+      root.style.left = '1vw';
+      root.style.top = '1vh';
+      root.style.width = '98vw';
+      root.style.height = '94vh';
+    }
+
+    Plotly.Plots.resize(accelDiv);
+    Plotly.Plots.resize(angleDiv);
+  }
+
+  async function cleanup() {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('resize', placePanel);
+    clearInterval(reflowTimer);
+    resizeObs?.disconnect();
+    await disconnect();
+    Plotly.purge(accelDiv);
+    Plotly.purge(angleDiv);
+    root.remove();
+    style.remove();
+    if (window.__jsmotionCleanup === cleanup) delete window.__jsmotionCleanup;
+  }
+
+  el('connect').addEventListener('click', connect);
+  el('disconnect').addEventListener('click', disconnect);
+  el('clear').addEventListener('click', clearPlots);
+
+  const resizeObs = ('ResizeObserver' in window)
+    ? new ResizeObserver(() => {
+        if (!closed) {
+          Plotly.Plots.resize(accelDiv);
+          Plotly.Plots.resize(angleDiv);
+        }
+      })
+    : null;
+  resizeObs?.observe(root);
+
+  window.addEventListener('resize', placePanel);
+  const reflowTimer = setInterval(placePanel, 1200);
+  placePanel();
+
+  window.__jsmotionCleanup = cleanup;
+})();

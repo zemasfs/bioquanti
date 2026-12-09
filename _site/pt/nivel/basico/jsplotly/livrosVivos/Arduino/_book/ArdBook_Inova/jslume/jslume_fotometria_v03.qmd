@@ -1,0 +1,208 @@
+---
+title: "JSLume: fotometria quantitativa com BH1750 e JSPlotly"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+Como a iluminância muda quando afastamos uma fonte luminosa? Quanto da luz emitida por uma lanterna atravessa um material translúcido? Essas perguntas podem ser investigadas quantitativamente com um sensor de baixo custo.
+
+Neste capítulo, vamos medir a iluminância e testar relações entre luz, distância e transmissão por diferentes materiais. **JSLume** integra Arduino Nano, módulo BH1750 (GY-302), comunicação I²C e JSPlotly para transformar o computador em um **luxímetro com registro temporal**.
+
+**Depois de explorar, você consegue:** distinguir iluminância de intensidade luminosa; medir uma linha de base; testar uma lei de potência; estimar transmitância com materiais simples; construir gráficos e regressões com dados experimentais; identificar limitações de uma medida.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## O que o BH1750 mede?
+
+O BH1750 mede **iluminância**, isto é, fluxo luminoso *incidente* por unidade de área, ponderado por uma resposta espectral aproximadamente fotométrica. Para uma pequena superfície plana sob iluminação aproximadamente uniforme:
+
+$$
+E_v=\frac{\mathrm{d}\Phi_v}{\mathrm{d}A},\qquad
+[E_v]=\mathrm{lx}=\mathrm{lm\,m^{-2}}.
+$${#eq-jslume-lux}
+
+A grandeza $E_v$ é expressa em **lux (lx)**; $\Phi_v$ é o fluxo luminoso, em **lúmens (lm)**. Não confunda iluminância (luz que *chega* ao sensor) com intensidade luminosa $I_v$ (luz emitida por unidade de ângulo sólido, em **candelas, cd**), nem com potência elétrica da lâmpada, em watts.
+
+O instrumento registra luz ambiental e luz da fonte simultaneamente. Para separar a contribuição da fonte, o painel fornece a opção **Definir base**. Com $E_{\mathrm{base}}$ medido na condição de referência:
+
+$$
+\Delta E_v(t)=E_v(t)-E_{\mathrm{base}}.
+$${#eq-jslume-delta}
+
+Na versão **JSLume v03**, ao clicar **Definir base**, a referência é calculada como a média de até 20 leituras recentes:
+
+$$
+E_{\mathrm{base}}=\frac{1}{N}\sum_{i=1}^{N}E_{v,i},
+\qquad 1\leq N\leq20.
+$${#eq-jslume-baseline}
+
+Esse procedimento **subtrai o fundo, mas não aumenta a sensibilidade física do sensor**. O botão **Mostrar Δlux** alterna o eixo vertical do gráfico entre $\Delta E_v$ e $E_v$; os mostradores continuam informando a iluminância, a diferença em relação à base e o pico positivo dessa diferença. Observe que o pico é calculado em relação à base atual, inclusive considerando dados anteriores à redefinição; para cada ensaio, convém pressionar **Limpar** e iniciar um registro independente.
+
+## Experimento 1 — Luz e distância
+
+Para uma fonte aproximadamente pontual, em um meio transparente, com o sensor orientado perpendicularmente aos raios luminosos, a lei do inverso do quadrado prevê:
+
+$$
+E_{\mathrm{fonte}}(r)\simeq\frac{I_v}{r^2}.
+$${#eq-jslume-inverso}
+
+Aqui $r$ é a distância entre a região emissora e o sensor, em metros. Se a luz de fundo permanecer estável, $E_{\mathrm{fonte}}\simeq E_v-E_{\mathrm{amb}}$. Assim, podemos comparar o sinal corrigido com $1/r^2$:
+
+$$
+y=a\,x+b,\qquad
+x=\frac{1}{r^2},\quad y=E_v-E_{\mathrm{amb}}.
+$${#eq-jslume-regressao}
+
+Em condições ideais, o coeficiente angular $a$ aproxima numericamente a intensidade luminosa da fonte na direção do sensor (em cd), e o intercepto $b$ tende a zero. Na prática, tamanho e direcionalidade da lâmpada, reflexos, orientação e variações do fundo podem alterar esse resultado. **Não se aproxime demais de uma fonte extensa**, pois nesse caso a aproximação de fonte pontual deixa de valer.
+
+**Exemplo idealizado:** ao dobrar a distância de $0{,}20$ para $0{,}40\,\mathrm{m}$, espera-se $E_{\mathrm{fonte}}(0{,}40)\simeq E_{\mathrm{fonte}}(0{,}20)/4$, e não metade da iluminância.
+
+## Experimento 2 — Transmissão por materiais
+
+Com a fonte e o sensor sempre nas mesmas posições, podemos comparar a iluminação transmitida por um material àquela medida sem a amostra. Após subtrair o sinal de fundo $E_{\mathrm{escuro}}$:
+
+$$
+T=\frac{E_{\mathrm{amostra}}-E_{\mathrm{escuro}}}
+{E_{\mathrm{refer\hat{e}ncia}}-E_{\mathrm{escuro}}},
+\qquad \%T=100T.
+$${#eq-jslume-transmitancia}
+
+A atenuação fotométrica logarítmica pode ser definida como:
+
+$$
+A_{\mathrm{efetiva}}=-\log_{10}(T).
+$${#eq-jslume-atenuacao}
+
+Por exemplo, se $T=0{,}50$, então $A_{\mathrm{efetiva}}\approx0{,}301$. **Atenção à interpretação:** o BH1750 é um sensor de banda larga, e materiais podem dispersar, refletir ou alterar a composição espectral da luz. Portanto, $A_{\mathrm{efetiva}}$ é uma *atenuação fotométrica* nas condições da montagem; **não é necessariamente a absorbância espectrofotométrica** usada na lei de Beer–Lambert. Para soluções, concentrações e análise de absorbância, seriam necessários cuidados adicionais com espectro, caminho óptico e dispersão.
+
+## Resolução, integração e incerteza
+
+No sketch fornecido, o BH1750 opera em `CONTINUOUS_HIGH_RES_MODE_2`, com saída nominal em passos da ordem de **0,5 lx** na configuração usual de tempo de medição. O sensor integra a luz por um intervalo de tempo; o Arduino consulta novas leituras aproximadamente a cada **250 ms**. Isso significa que variações muito rápidas podem ser suavizadas pelas leituras e que sinais próximos do limite de resolução precisam ser interpretados com cautela. A precisão real depende também de condições ambientais, geometria e características do módulo.
+
+Se repetirmos uma mesma condição $n$ vezes, podemos estimar a média e o desvio-padrão das leituras:
+
+$$
+\overline{E}_v=\frac{1}{n}\sum_{i=1}^{n}E_{v,i},\qquad
+s_E=\sqrt{\frac{\sum_{i=1}^{n}(E_{v,i}-\overline{E}_v)^2}{n-1}}.
+$${#eq-jslume-estatistica}
+
+Essas grandezas descrevem a dispersão observada nas repetições; não substituem uma calibração metrológica. O fato de o visor apresentar três casas decimais também **não significa** resolução física de 0,001 lx.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico, módulo BH1750 GY-302, protoboard, jumpers e cabo USB;
+- computador com Arduino IDE, biblioteca **BH1750**, de Christopher Laws, e JSPlotly;
+- fonte luminosa de intensidade estável (preferencialmente pequena e alimentada por fonte regulada), trena ou régua e suporte para manter o sensor orientado;
+- amostras translúcidas (papel vegetal, plástico transparente etc.);
+- caixa ou anteparo opaco, para reduzir a iluminação parasita, quando apropriado.
+
+## Compatibilidade elétrica e ligações
+
+O chip BH1750 é de baixa tensão. **Não se deve presumir que qualquer placa GY-302 tolere 5 V nas linhas I²C.** Verifique o regulador, os pull-ups e a compatibilidade elétrica do seu breakout. O Nano clássico opera em 5 V: se o módulo não possuir adaptação de níveis, utilize conversor bidirecional I²C 5 V ↔ 3,3 V. A alimentação pelo pino 3V3 é válida **somente se** o módulo aceitar 3,3 V.
+
+| Pino do GY-302 | Arduino Nano | Função |
+|:--|:--|:--|
+| VCC | 3V3 (se compatível) | Alimentação do módulo |
+| GND | GND | Referência comum |
+| SDA | A4 (adapte níveis, se necessário) | Dados I²C |
+| SCL | A5 (adapte níveis, se necessário) | Relógio I²C |
+| ADDR | Desconectado **se** o módulo mantiver nível baixo | Endereço típico 0x23 |
+
+![Diagrama didático Arduino Nano–BH1750. Confirme a compatibilidade de alimentação e dos níveis I²C antes de ligar.](../figuras/jslume/circuit/jslume_circuit.png){#fig-jslume-circ width="95%"}
+
+## Sketch e painel
+
+No Arduino IDE, instale a biblioteca **BH1750** de Christopher Laws e grave o sketch `jslume.ino`. A comunicação Serial é feita a **115200 baud**. Após a inicialização, os dados são enviados em linhas `ms,lux`, por exemplo `1250,36.500`. O tempo é contado em milissegundos pelo Arduino, e a iluminância é medida em lux.
+
+No JSPlotly, carregue **`JSLume_v03.txt`** no editor Ace e clique em **Add**. O painel fica na região do gráfico, ao lado do Ace. Clique em **Conectar Arduino** (navegador compatível com Web Serial) e selecione a porta correspondente. Os controles são:
+
+| Controle | Ação |
+|:--|:--|
+| **Conectar Arduino / Desconectar Arduino** | Abre/encerra o fluxo Serial. |
+| **Definir base** | Calcula a média das últimas até 20 leituras e define $E_{\mathrm{base}}$. |
+| **Mostrar Δlux** | Alterna o gráfico entre variação relativa à base e iluminância absoluta. |
+| **Limpar** | Reinicia o registro, o tempo relativo e o pico; a base definida permanece. |
+| **CSV** | Exporta `tempo_s,lux,delta_lux` dos dados ainda armazenados no painel. |
+
+O gráfico mostra a **evolução temporal**, e não automaticamente a iluminância em função da distância, do ângulo ou da transmitância. Para esses gráficos, anote a variável manipulada e as leituras estáveis correspondentes; depois faça a tabela e a análise no próprio JSPlotly ou em outra ferramenta.
+:::
+
+::: {.callout-tip}
+# EXPERIMENTOS ![](../figuras/icons/flor_bg.png){width=7%}
+
+## 1. Testando a lei do inverso do quadrado
+
+1. Monte o conjunto conforme @fig-jslume-circ. Mantenha a fonte luminosa fixa, sem apontá-la para os olhos, e alinhe o BH1750 em sua direção.
+2. Meça o fundo com a fonte apagada ou bloqueada e pressione **Definir base**. Use **Mostrar Δlux** marcado. Evite modificar a iluminação ambiente durante todo o experimento.
+3. Acenda a fonte, coloque o sensor inicialmente a $r=0{,}20\,\mathrm{m}$ e aguarde a leitura estabilizar. Anote a iluminância corrigida pela base.
+4. Repita em $r=0{,}25$, $0{,}30$, $0{,}40$, $0{,}50$ e $0{,}60\,\mathrm{m}$, ou adapte a escala à intensidade da fonte e ao tamanho do laboratório.
+5. Para cada distância, registre várias leituras e determine a média. Evite a região em que a fonte deixe de ser aproximadamente pontual, leituras próximas ao fundo ou saturação.
+6. Construa $E_{\mathrm{fonte}}\times r$ e, depois, $E_{\mathrm{fonte}}\times(1/r^2)$. Ajuste a reta da @eq-jslume-regressao e discuta a inclinação, o intercepto e o coeficiente $R^2$.
+
+| $r$ (m) | $1/r^2$ (m$^{-2}$) | $E_{\mathrm{fonte}}$ (lux) | $s_E$ (lux) |
+|---:|---:|---:|---:|
+| 0,20 | 25,00 |  |  |
+| 0,25 | 16,00 |  |  |
+| 0,30 | 11,11 |  |  |
+| 0,40 | 6,25 |  |  |
+| 0,50 | 4,00 |  |  |
+| 0,60 | 2,78 |  |  |
+
+**Questões:** dobrar a distância reduz o sinal por qual fator? Por que um intercepto não nulo pode ocorrer? O valor de $R^2$ prova, sozinho, que o modelo é fisicamente válido?
+
+## 2. Quanto de luz atravessa um material? (experiência simples)
+
+**Pergunta:** uma folha de papel vegetal deixa passar a mesma quantidade de luz que um plástico transparente? Vamos comparar materiais por meio de uma porcentagem, sem precisar de um espectrofotômetro.
+
+**Você vai precisar:** lanterna de LED de brilho constante, papel vegetal, plástico transparente, um pedaço de papel branco, fita adesiva e o BH1750 já conectado. Uma caixa de papelão aberta lateralmente pode funcionar como anteparo para reduzir reflexos. **Não use o flash automático de celular**, pois a intensidade pode variar.
+
+**Montagem sobre a mesa:**
+
+`Lanterna acesa → [espaço para o material] → BH1750`
+
+Deixe a lanterna e o sensor **imóveis** durante todas as medições, por exemplo a 20 cm um do outro. Coloque cada amostra sempre no mesmo lugar, aproximadamente perpendicular à direção da luz; evite fazer sombra com a mão.
+
+1. **Meça o fundo.** Bloqueie a luz da lanterna com um cartão opaco, sem tocar no sensor. Aguarde o número estabilizar e anote a iluminância de fundo, $E_{\mathrm{escuro}}$. Nesse momento, se desejar, clique **Definir base** para que o mostrador $\Delta$lux represente a luz adicional da lanterna. Marque **Mostrar Δlux**.
+2. **Meça a referência.** Retire o cartão, deixe o caminho entre a lanterna e o sensor livre e anote a leitura estável: $E_{\mathrm{refer\hat{e}ncia}}$ (lux). Essa é a luz recebida **sem amostra**.
+3. **Teste um material.** Interponha o plástico transparente entre a lanterna e o sensor, sem alterar as distâncias. Aguarde a estabilização e anote $E_{\mathrm{amostra}}$.
+4. **Repita** com papel vegetal e, se quiser, duas folhas sobrepostas. Para comparar os materiais, mantenha a mesma lanterna, posição e iluminação ambiente.
+5. **Calcule a porcentagem de transmissão** usando @eq-jslume-transmitancia. Para esta atividade, a porcentagem $\%T$ é o resultado principal. A atenuação logarítmica da @eq-jslume-atenuacao é uma **extensão opcional**.
+
+::: {.callout-tip}
+**Exemplo resolvido (valores ilustrativos):** com a lanterna bloqueada, $E_{\mathrm{escuro}}=2$ lux. Sem material, $E_{\mathrm{refer\hat{e}ncia}}=102$ lux. Com uma folha, $E_{\mathrm{amostra}}=62$ lux. Então:
+
+$$
+T=\frac{62-2}{102-2}=\frac{60}{100}=0{,}60
+\quad\Rightarrow\quad \%T=60\%.
+$$
+
+**Interpretação:** cerca de 60% da iluminância de referência chegou ao sensor nessa montagem. Isso **não significa** que os 40% restantes foram necessariamente absorvidos; parte da luz pode ter sido refletida ou espalhada.
+:::
+
+| Material | Leitura estável (lux) | Transmissão (%) |
+|:--|---:|---:|
+| Caminho livre (referência) |  | 100 |
+| Plástico transparente |  |  |
+| Papel vegetal |  |  |
+| Duas folhas de papel vegetal |  |  |
+
+**Como usar o JSLume:** o botão **Definir base** é usado *uma vez*, com a luz bloqueada, antes de começar a série. Não redefina a base ao trocar de material. Se preferir trabalhar com o número de $\Delta$lux já corrigido, use a razão $T=\Delta E_{\mathrm{amostra}}/\Delta E_{\mathrm{refer\hat{e}ncia}}$; ela equivale à @eq-jslume-transmitancia quando a base permanece estável.
+
+**Perguntas para discutir:** qual material deixou passar mais luz? Duas folhas transmitem menos luz que uma? Por que precisamos manter a distância fixa?
+
+:::
+
+::: {.callout-note}
+# ANÁLISE E CONCLUSÕES
+
+**Produto final da atividade:** um arquivo CSV de iluminância temporal, tabelas de medições dos dois experimentos, um gráfico de iluminância corrigida em função de $1/r^2$ com ajuste linear e uma comparação das transmitâncias dos materiais. Utilize @eq-jslume-estatistica para caracterizar a repetibilidade. Ao apresentar os resultados, informe fonte luminosa, distâncias, ambiente, materiais testados, ajustes do sensor e limitações observadas.
+
+**Síntese:** a qualidade de uma experiência depende de formular uma pergunta mensurável, controlar variáveis, reconhecer a faixa de operação do sensor e comparar os resultados com um modelo físico. Variações de geometria, iluminação ambiente e transmissão dos materiais ajudam a explicar desvios em relação aos valores esperados.
+:::

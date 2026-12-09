@@ -1,0 +1,296 @@
+---
+title: "JSpH: medidas de pH com leitura remota (IoT)"
+---
+ 
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O JSpH é um protótipo educacional de pHmetro digital que associa um eletrodo combinado de vidro, um condicionador analógico PH-4502C, um ESP32 DevKit V1 e o ambiente JSPlotly. Diferentemente dos protótipos exclusivamente conectados por USB, este instrumento disponibiliza as aquisições por uma rede Wi-Fi própria, permitindo que um navegador em um celular ou computador desempenhe o papel de interface instrumental. Trata-se de uma implementação local de instrumentação em rede (`IoT - Internet das Coisas`), sem necessidade de roteador, nuvem ou conexão externa para o transporte dos dados.
+
+
+**Depois de explorar, você consegue:**
+
+- explicar a transdução potenciométrica e a equação de Nernst;
+- distinguir o potencial do eletrodo, a tensão condicionada e o código ADC;
+- montar e testar o divisor resistivo e o filtro RC;
+- adquirir dados via USB e Wi-Fi no JSPlotly;
+- calibrar o pHmetro e interpretar sensibilidade, dispersão e limitações metrológicas;
+- investigar a resposta temporal com o painel e instrumentos complementares.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+
+## Medidas de pH
+
+O mensurando é o pH da solução, definido em termos da atividade do íon hidrogênio, $a_{\mathrm{H}^+}$, uma grandeza adimensional:
+
+$$
+\mathrm{pH}=-\log_{10}a_{\mathrm{H}^+} 
+$$ {#eq-jsph-def}
+
+O eletrodo responde à atividade iônica por meio de uma diferença de potencial. O condicionador converte essa resposta de alta impedância em uma tensão adequada à aquisição; o ESP32 digitaliza o sinal e o JavaScript determina o pH mediante calibração. Assim, o mensurando é transduzido no eletrodo e estimado numericamente no software. O protótipo não constitui um pHmetro certificado.
+
+## Potenciometria e equação de Nernst
+
+Para uma resposta ideal, adotando uma convenção de polaridade em que o potencial decresce com o pH, a equação de Nernst pode ser escrita como
+
+$$
+E=E^0-\frac{RT\ln 10}{F}\mathrm{pH},
+$$ {#eq-jsph-nernst}
+
+em que $E$ e $E^0$ são expressos em V, $R=8{,}314\ \mathrm{J\,mol^{-1}\,K^{-1}}$, $T$ é a temperatura absoluta e $F\approx96485\ \mathrm{C\,mol^{-1}}$. O módulo da sensibilidade ideal do eletrodo é aproximadamente 59,16 mV por unidade de pH a 25 °C. A polaridade efetiva depende da configuração de medição.
+
+A membrana de vidro apresenta alta impedância elétrica, exigindo um estágio de entrada apropriado. O módulo condicionador pode introduzir ganho, inversão e deslocamento de nível; portanto, a inclinação medida em sua saída PO não deve ser confundida com a sensibilidade nernstiana do eletrodo isolado. A temperatura afeta tanto a resposta eletroquímica quanto o pH dos tampões. O JSpH não realiza compensação automática de temperatura: recomenda-se registrar a temperatura e utilizar os valores de referência dos tampões nessa condição.
+
+## Adequação e digitalização do sinal
+
+Para uma fonte de baixa impedância e ADC idealmente não carregando o divisor, a tensão no GPIO34 é
+
+$$
+V_{\mathrm{ADC}}=V_{\mathrm{PO}}\frac{R_2}{R_1+R_2},\qquad
+\widehat V_{\mathrm{PO}}=2V_{\mathrm{ADC}}.
+$$ {#eq-jsph-divisor}
+
+Com resistores iguais, uma saída de 5 V corresponde nominalmente a 2,5 V no ADC. A reconstrução de PO é uma estimativa: tolerâncias resistivas, impedância de saída do condicionador e erros do ADC podem introduzir desvios. O capacitor de 100 nF forma um filtro passa-baixas cujo equivalente ideal é
+
+$$
+R_{\mathrm{Th}}=R_1\parallel R_2=5\ \mathrm{k\Omega},\qquad
+\tau=R_{\mathrm{Th}}C=0{,}50\ \mathrm{ms},\qquad
+f_c=\frac{1}{2\pi\tau}\approx318\ \mathrm{Hz}.
+$$ {#eq-jsph-rc}
+
+Esse filtro atua sobretudo sobre perturbações rápidas; não é um filtro antialiasing adequado para a sequência de resultados de 4 Hz. A média de leituras no firmware também reduz parte do ruído. O GPIO34 pertence ao ADC1 do ESP32 clássico e pode ser utilizado simultaneamente ao Wi-Fi. A resolução nominal de 12 bits fornece 4096 códigos, mas a resolução efetiva e a exatidão dependem da atenuação, ruído e calibração do ADC. O firmware emprega `analogReadMilliVolts()` para estimar a tensão, sem pressupor uma relação ideal entre o código bruto e 3,3 V.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Componentes
+
+| Componente | Especificação |
+|---|---|
+| Microcontrolador | ESP32 DevKit V1, ESP-WROOM-32 |
+| Condicionador | PH-4502C com conector BNC |
+| Sensor | Eletrodo combinado de pH |
+| Resistores | 2 × 10 kΩ |
+| Capacitor | 100 nF cerâmico |
+| Alimentação | USB de 5 V, notebook ou fonte USB adequada |
+| Outros | Protoboard, jumpers, suporte, recipientes e tampões |
+
+
+![Montagem do protótipo apresentando a microplaca ESP32 e módulo PH-4502C em protoboard, divisor resistivo e capacitor.](../figuras/jspH/fotos/jspH_esp32.jpeg){#fig-jspH_esp32 width="40%"}    
+  
+O arranjo da @fig-jspH_esp32 requer apenas uma alimentação. O regulador do DevKit fornece 3,3 V ao ESP32, enquanto o módulo é alimentado pelo VIN/5V da placa, se este disponibilizar a tensão USB. Verifique a tensão nesse pino, inclusive sob carga, pois existem variantes do DevKit. Não aplique 5 V diretamente ao GPIO34 nem combine fontes independentes no VIN e USB.  
+
+| Terminal | Conexão |
+|---|---|
+| V+ do PH-4502C | VIN/5V do ESP32 (verificado com multímetro) |
+| G do PH-4502C | GND comum |
+| PO | R1 de 10 kΩ |
+| Outra extremidade de R1 | Nó de aquisição: GPIO34 (D34), R2 e C1 |
+| R2 de 10 kΩ e C1 de 100 nF | Do nó de aquisição ao GND, em paralelo |
+| DO e TO | Não conectados |
+
+
+ ![Esquema funcional da alimentação e do condicionamento externo. O capacitor está em paralelo com R2. Os rótulos indicam conexões elétricas, não posições físicas dos pinos.](../figuras/jspH/circ/jspH_circ.png){#fig-jspH_circ width="100%"}   
+
+
+## Sketch
+
+Instale o pacote de placas ESP32 da Espressif no Arduino IDE, selecione a placa ESP32 para o ensaio; neste, foi selecionada a *ESP32 Dev Module* e a porta detectada. O endereço do índice de placas, caso necessário, é `https://espressif.github.io/arduino-esp32/package_esp32_index.json`. Use monitor serial a 115200 baud. O sketch abaixo reproduz a aquisição e o protocolo do firmware diagnóstico; a página inicial é simplificada para facilitar a leitura do código. O firmware alternativo com painel embarcado está disponível abaixo.
+
+```{.cpp filename="JSpH.ino"}
+#include <WiFi.h>
+#include <WebServer.h>
+
+const int PINO_PH = 34;
+const int N_AMOSTRAS = 32;
+const unsigned long INTERVALO_MS = 250;
+unsigned long ultimoEnvio = 0;
+float adc = 0, vADC = 0, vPO = 0, tempo = 0;
+WebServer server(80);
+
+void adquirir() {
+  uint32_t somaADC = 0, somaMV = 0;
+  for (int i = 0; i < N_AMOSTRAS; i++) {
+    somaADC += analogRead(PINO_PH);
+    somaMV += analogReadMilliVolts(PINO_PH);
+    delay(2);
+  }
+  adc = somaADC / float(N_AMOSTRAS);
+  vADC = somaMV / (1000.0 * N_AMOSTRAS);
+  vPO = 2.0 * vADC;
+  tempo = millis() / 1000.0;
+}
+
+void enviarDados() {
+  String json = "{\"t\":" + String(tempo, 3);
+  json += ",\"adc\":" + String(adc, 2);
+  json += ",\"vADC\":" + String(vADC, 4);
+  json += ",\"vPO\":" + String(vPO, 4) + "}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.send(200, "application/json", json);
+}
+
+void setup() {
+  Serial.begin(115200);
+  analogReadResolution(12);
+  analogSetPinAttenuation(PINO_PH, ADC_11db);
+  WiFi.mode(WIFI_AP);
+  WiFi.softAP("JSpH-ArdBook", "ardbook123");
+  Serial.print("IP: "); Serial.println(WiFi.softAPIP());
+  adquirir();
+  server.on("/", [](){
+    server.send(200, "text/html", "<h1>JSpH</h1><a href='/data'>Dados JSON</a>");
+  });
+  server.on("/data", enviarDados);
+  server.begin();
+  Serial.println("t,adc,vADC,vPO");
+}
+
+void loop() {
+  server.handleClient();
+  if (millis() - ultimoEnvio >= INTERVALO_MS) {
+    ultimoEnvio = millis();
+    adquirir();
+    Serial.printf("%.3f,%.2f,%.4f,%.4f\n", tempo, adc, vADC, vPO);
+  }
+}
+```
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel JSPlotly
+
+Carregue o arquivo [JSpH](../apps/JSpH.js) no editor Ace e pressione *Add*. O painel é inserido abaixo do editor. Há três modalidades de operação: Demo (dados sintéticos), USB (Web Serial, quando suportado pelo navegador) e Wi-Fi.
+
+Para o modo Wi-Fi, conecte o celular ou computador à rede `JSpH-ArdBook`, senha experimental `ardbook123`. **Aceite permanecer conectado mesmo sem internet**. No navegador, `http://192.168.4.1/data` retorna um objeto JSON contendo `t`, `adc`, `vADC` e `vPO`. No painel JSPlotly, mantenha `http://192.168.4.1` no campo de endereço e pressione **Wi-Fi**. O ensaio foi realizado com JSPlotly servido localmente no Android pelo endereço de loopback `127.0.0.1`; a comunicação com o ESP32 ocorreu pela rede Wi-Fi. Uma página pública HTTPS pode enfrentar bloqueios de conteúdo misto ou de acesso à rede local. O cabeçalho CORS não elimina essas restrições. A senha e a abertura CORS são conveniências de bancada, não uma configuração recomendada para exposição pública.
+
+O firmware adquire aproximadamente a cada 250 ms; o cliente Wi-Fi consulta o último registro aproximadamente a cada 500 ms, mais a latência de comunicação. Assim, nem todas as aquisições do ESP32 chegam ao cliente Wi-Fi. O tempo exibido é o tempo do microcontrolador, e não o instante de chegada ao navegador. Em USB, feche o monitor serial antes de selecionar a porta no JSPlotly.
+
+O arquivo [JSpH_offline](../apps/JSpH_offline.html) oferece uma interface independente, com gráficos SVG quando Plotly não está disponível. O firmware alternativo pode servir o painel diretamente na rede local; essa variante não foi validada pelas capturas deste ensaio. A exportação HTML interativa utiliza Plotly por CDN e não é garantida sem internet.
+
+## Calibração instrumental
+
+A calibração de um potenciômetro de hidrogênio, vulgo *`pHâmetro`*, dá-se pelo uso de soluções tamponadas; ou seja, soluções que mantém o pH estável por longo período.
+Assim, utilize tampões de referência conhecidos. Enxágue o eletrodo entre soluções, remova suavemente o excesso de líquido sem esfregar a membrana e aguarde a estabilização. Informe o pH de cada tampão na temperatura do ensaio e pressione *Capturar 1*, *Capturar 2* e, opcionalmente, *Capturar 3*. Cada captura corresponde à média das últimas dez leituras recebidas. Pressione *Calibrar* para determinar os coeficientes da transformação
+
+$$
+\widehat{\mathrm{pH}}=a\widehat V_{\mathrm{PO}}+b.
+$$ {#eq-jsph-cal}
+
+Para dois pontos, $a=(\mathrm{pH}_2-\mathrm{pH}_1)/(V_2-V_1)$ e $b=\mathrm{pH}_1-aV_1$. Para três pontos, o software utiliza mínimos quadrados ordinários, com $x_i=\widehat V_{\mathrm{PO},i}$ e $y_i=\mathrm{pH}_i$:
+
+$$
+a=\frac{\sum_i(x_i-\bar x)(y_i-\bar y)}{\sum_i(x_i-\bar x)^2},\qquad b=\bar y-a\bar x.
+$$ {#eq-jsph-mmq}
+
+O coeficiente de determinação é
+
+$$
+R^2=1-\frac{\sum_i(y_i-ax_i-b)^2}{\sum_i(y_i-\bar y)^2}.
+$$ {#eq-jsph-r2}
+
+Com apenas dois pontos distintos, a reta os interpola e $R^2=1$ por construção: isso não demonstra linearidade, exatidão ou qualidade metrológica. A calibração é específica da sessão e da fonte de dados; ao mudar de modalidade, recalibre. Antes da calibração, o painel não apresenta pH. O botão Limpar remove o histórico, mas não os coeficientes; Zerar calibração remove os pontos e a reta. O histórico retido é recalculado ao aplicar uma nova calibração. Exporte os dados antes de mudar as condições experimentais.
+
+## Resultado experimental: calibração de dois pontos via Wi-Fi
+
+Um experimento realizado com tampões de pH 4,00 e 7,00 e apresentado abaixo.
+
+![Protótipo experimental apresentando eletrodo de pH comercial sustentado por suporte de bancada e interface JSPlotly em dispositivo Android ao fundo. O painel JSpH é executado no JSPlotly em dispositivo Android, conectado à rede do ESP32. A calibração é apresentada com tampões de pH 4 e 7 e gráficos temporais do potencial condicionado estimado e do pH recalculado.](../figuras/jspH/fotos/jspH_ensaio.jpeg){#fig-jspH_ensaio width="65%"} 
+
+O painel do JSpH que aparece na @fig-jspH_ensaio é representado antes e após a calibração na @fig-jspH_calibra abaixo.
+
+::: {#fig-jspH_calibra layout-ncol=1}  
+
+![Print de tela de tablet Android apresentando o JSpH antes da calibração. ](../figuras/jspH/result/jspH_res_uncalib.jpeg){#fig-jspH_res_uncalib width="100%"}  
+
+![Print de tela após a calibração com tampões de pH 4,00 e 7,00 (vide gráfico à direita).](../figuras/jspH/result/jsp_res_calib.jpeg){#fig-jsp_res_calib width="100%"}   
+  
+Ensaio de calibração para JSpH por rede WiFi própria, mostrando o painel antes (A) e depois (B) da calibração com 2 valores de pH utilizando soluções tampão.  
+:::  
+
+  
+A @fig-jspH_calibra documenta potenciais capturados de 2,1740 V para pH 4 e 1,8136 V para pH 7. O painel apresentou a equação $\mathrm{pH}=-8{,}32408\widehat V_{\mathrm{PO}}+22{,}09673$, com $R^2=1{,}00000$. Pequenas diferenças ao recalcular a reta a partir das tensões exibidas decorrem do arredondamento dos valores na interface.
+
+| Grandeza | Resultado exibido |
+|---|---:|
+| ADC bruto | 948,6 |
+| Tensão no GPIO34 | 0,9061 V |
+| PO estimado | 1,8121 V |
+| pH instantâneo | 7,01 |
+| Média ± desvio-padrão (pH) | 7,01 ± 0,006 |
+| Sensibilidade do sistema condicionado (aproximada) | −120,1 mV/pH |
+
+A diferença entre os potenciais dos dois tampões é $2{,}1740-1{,}8136=0{,}3604\ \mathrm{V}$ para uma variação de três unidades de pH. Assim, a inclinação experimental na representação potencial versus pH é
+
+$$
+S_{\mathrm{cond}}=\frac{1{,}8136-2{,}1740}{7-4}=-0{,}12013\ \mathrm{V/pH}.
+$$ {#eq-jsph-sens-exp}
+
+Aplicando a reta exibida ao PO instantâneo de 1,8121 V, estima-se pH 7,0127, coerente com o valor de 7,01 mostrado na interface. O desvio de aproximadamente 0,01 unidade em relação ao tampão nominal de pH 7 não é uma determinação independente da exatidão, pois esse tampão foi utilizado no ajuste.
+
+A sensibilidade em tensão é o inverso de $a$, aproximadamente −0,1201 V/pH; seu módulo é cerca de duas vezes o da resposta nernstiana ideal a 25 °C. Essa comparação é apenas ilustrativa: não se conhece aqui a temperatura do ensaio nem o ganho efetivo do condicionador, e PO é reconstruído a partir do ADC. Não se pode concluir que a eficiência do eletrodo seja superior a 100%. 
+
+Os gráficos apresentam um patamar próximo de pH 4, transientes intermediários e um novo patamar próximo de pH 7. O comportamento é compatível com a transferência do eletrodo entre soluções, mas a captura não permite atribuir cada perturbação a uma causa específica nem determinar o tempo de resposta. A inversão entre os gráficos decorre da inclinação negativa da @eq-jsph-cal. O resultado 7,01 é obtido junto a um ponto utilizado na própria calibração: não constitui uma validação independente de exatidão.
+
+## Experimento 1 — Simulação e calibração
+
+Selecione Demo, escolha pH 4, aguarde dez leituras e capture o primeiro ponto. Repita em pH 7 e 10. Calibre inicialmente com dois pontos e depois com três. Compare os coeficientes, os gráficos e a dispersão. Os resultados são sintéticos e não representam a caracterização física do eletrodo.
+
+## Experimento 2 — Calibração e verificação independente
+
+Calibre com tampões de pH 4 e 7. Enxágue e transfira o eletrodo para outro tampão conhecido, preferencialmente situado no intervalo calibrado e não utilizado no ajuste. Compare a média com a referência e calcule o erro $e=\bar y-\mathrm{pH}_{\mathrm{ref}}$. Repita as imersões. Se utilizar pH 10 como verificação de uma calibração 4–7, explicite que se trata de extrapolação. Depois, investigue a calibração de três pontos. Não utilize água destilada como padrão de pH 7: sua baixa força iônica e a absorção de CO₂ dificultam a medida.
+
+## Experimento 3 — Resposta temporal e instrumentação em rede
+
+Com a calibração ativa, transfira o eletrodo entre tampões, registrando o instante da transferência. Determine os patamares e estime o tempo necessário para alcançar 90% da variação final, quando houver aquisição temporal suficiente. Compare a sequência USB com a sequência Wi-Fi em ensaios equivalentes, observando os intervalos de tempo e eventuais perdas. Exporte o CSV para análise posterior.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## ESP32 X outras microplacas
+
+A escolha do ESP32 DevKit V1 para a construção do JSpH fundamentou-se principalmente em seu baixo custo, ampla disponibilidade comercial e capacidade nativa de comunicação Wi-Fi, características que favorecem a democratização da instrumentação científica e a exploração de conceitos relacionados à Internet das Coisas (IoT). Entretanto, embora o ESP32 clássico disponha de conversores analógico-digitais (ADC) de 12 bits e dois conversores digital-analógicos (DAC) de 8 bits, seu desempenho analógico apresenta limitações relacionadas à linearidade, ao ruído eletrônico e à variabilidade da tensão de referência entre dispositivos. Tais características demandam cuidados adicionais com o condicionamento analógico, a filtragem digital e a calibração instrumental, constituindo, inclusive, oportunidades de exploração didática de conceitos metrológicos.
+
+Para aplicações científicas com maiores exigências metrológicas, plataformas como o Arduino UNO R4 WiFi e o Arduino Nano 33 IoT constituem alternativas interessantes, embora geralmente apresentem custo de aquisição mais elevado. O primeiro, baseado no microcontrolador Renesas RA4M1, dispõe de ADC de até 14 bits e DAC de 12 bits, enquanto o segundo, baseado no SAMD21, oferece ADC de 12 bits e DAC de 10 bits. Ambas as plataformas utilizam um módulo dedicado à comunicação sem fio, separando funcionalmente a aquisição analógica das operações de radiofrequência. Essas características podem favorecer a construção de instrumentos científicos mais robustos, especialmente em aplicações eletroanalíticas que envolvam tanto a aquisição de pequenos sinais quanto a geração controlada de potenciais elétricos. Ressalta-se, contudo, que uma maior resolução nominal dos conversores não garante, isoladamente, maior exatidão, sendo indispensável a caracterização experimental de toda a cadeia instrumental.
+
+## Metrologia e processamento digital
+
+O painel do JSpH apresenta média e desvio-padrão amostral dos últimos 20 resultados disponíveis, quando há calibração válida. Para $n$ resultados de pH, temos
+
+$$
+\bar y=\frac{1}{n}\sum_{i=1}^{n}y_i,\qquad
+s_y=\sqrt{\frac{\sum_{i=1}^{n}(y_i-\bar y)^2}{n-1}}.
+$$ {#eq-jsph-estat}
+
+A dispersão de 0,006 unidade de pH caracteriza a estabilidade de curto prazo da sequência exibida, não a incerteza total da medição. Para uma avaliação metrológica mais completa, devem ser considerados os tampões, temperatura, deriva, repetibilidade entre imersões, erros de ADC e condicionamento e a incerteza dos coeficientes de calibração. O número de casas decimais da interface não determina a resolução efetiva.
+
+A aquisição opera em diferentes escalas temporais: leituras internas separadas por aproximadamente 2 ms mais o tempo de conversão, média de 32 leituras, atualização do firmware a cada 250 ms e consulta HTTP a cada cerca de 500 ms. O código ADC e a tensão em milivolts são obtidos por chamadas distintas, não pela mesma conversão individual. A média reduz flutuações rápidas, mas também suaviza transientes. A janela gráfica mantém os últimos 300 pontos e o histórico de exportação CSV até 20 mil registros; o HTML exporta a janela gráfica. O CSV contém tempo, ADC, tensão, PO estimado e pH recalculado. Registre também a equação, os tampões e a temperatura em separado.
+:::
+
+::: {.callout-tip title="Uso de multímetro"}
+
+Por se tratar de um `potenciômetro de hidrogênio`, nada mais coerente do que se avaliar o potencial medido por um multímetro. Assim, meça as tensões VIN, V+ do módulo, PO e GPIO34 em relação ao GND comum. Compare PO e GPIO34 com a @eq-jsph-divisor e com os valores do painel.  
+
+Não meça diretamente o eletrodo de vidro com um multímetro convencional. No ensaio preliminar, antes da instalação dos resistores, o software indicou cerca de 2,862 V no GPIO34 e calculou indevidamente 5,724 V para PO. Após instalar o divisor e capacitor, o GPIO34 passou a indicar cerca de 0,958 V e PO estimado 1,916 V. Essa comparação documenta a necessidade de coerência entre montagem e modelo de conversão; não comprova por si só a razão real do divisor, pois a tensão de saída mudou e não houve medição independente registrada. Nunca repita deliberadamente a ligação direta de uma saída de 5 V ao ADC.
+:::
+
+::: {.callout-warning}
+**Cuidados e limitações:** Mantenha o eletrodo em solução de armazenamento recomendada pelo fabricante, normalmente à base de KCl; não o armazene em água destilada. Evite derramamentos sobre a eletrônica. O protótipo destina-se a atividades educacionais, não a análises clínicas, controle regulatório ou decisões que exijam rastreabilidade comprovada. A comunicação Wi-Fi local e a calibração de dois pontos foram demonstradas; ainda se requerem ensaios de exatidão independente, temperatura, linearidade e estabilidade prolongada.
+:::
+
+## Referências
+
+- IUPAC. *Compendium of Chemical Terminology (Gold Book)*: [pH](https://goldbook.iupac.org/terms/view/P04524).
+- Espressif Systems. [Arduino-ESP32: API ADC](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/adc.html).
+- Espressif Systems. [Arduino-ESP32: API Wi-Fi](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/wifi.html).
+- MDN Web Docs. [Web Serial API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API).
+- Plotly. [JavaScript graphing library](https://plotly.com/javascript/).
+  

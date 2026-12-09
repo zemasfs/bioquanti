@@ -1,0 +1,37 @@
+JSCardio IoT — Arduino UNO R4 WiFi + JSPlotly
+================================================
+CONTEUDO
+- JSCardio_R4_WiFi.ino: firmware WiFiS3 para UNO R4 WiFi
+- JSCardio_IoT_R4_JSPlotly.txt: script JavaScript a colar no Ace do JSPlotly e clicar Add
+- JSCardio_IoT_local.html: pagina alternativa para testar o painel no navegador
+
+TESTE SEM ELETRODOS EM PESSOAS
+1. Instale/selecione a placa Arduino UNO R4 WiFi no Arduino IDE.
+2. Abra o .ino, edite WIFI_SSID e WIFI_PASS e deixe SIMULACAO=true.
+3. Grave o sketch com o cabo USB, conecte o R4 a mesma rede WiFi do Dell.
+4. Abra o Monitor Serial a 115200 baud e anote o IP anunciado.
+5. Abra http://IP_DO_R4/ no navegador: deve mostrar JSCardio UNO R4 WiFi OK.
+6. Em http://IP_DO_R4/data?after=0 devem aparecer linhas:
+   seq,ms,adc,loPlus,loMinus,modo (sem cabecalho numerico).
+7. Cole JSCardio_IoT_R4_JSPlotly.txt no Ace do JSPlotly, clique Add.
+8. Informe o IP do R4 no painel e clique Conectar WiFi.
+9. Depois de dois picos R, espere aproximadamente 66,7 BPM / RR 900 ms.
+
+Se a pagina JSPlotly online HTTPS bloquear requisicoes para http://IP_DO_R4:
+- Isso e uma restricao de navegador/redes locais; nao e falha do sensor.
+- Uma alternativa para testar o painel e usar a pagina local incluida:
+  abra um terminal na pasta que contem os arquivos e execute:
+    python3 -m http.server 8000
+  Acesse http://localhost:8000/JSCardio_IoT_local.html
+  Ela carrega Plotly pela internet. Alguns navegadores ainda podem exigir
+  permissao para acesso a rede local. Teste Chrome/Chromium se necessario.
+- Evite desabilitar globalmente as protecoes do navegador.
+
+LIMITES
+- O R4 cria servidor HTTP local, nao faz streaming WebSocket nem Arduino Cloud.
+- O painel consulta lotes a cada ~240 ms, com meta de 250 amostras/s.
+- O transporte e experimental; atrasos grandes podem perder amostras. O painel
+  conta saltos de sequencia e exporta os dados recebidos em CSV.
+- A aquisicao com eletrodos em pessoas exige circuito com protecao de paciente
+  e isolamento adequado, nao garantidos por este prototipo ou por bateria apenas.
+- USE ESTA VERSAO SOMENTE COM SINAIS ARTIFICIAIS SEM ELETRODOS NO CORPO.

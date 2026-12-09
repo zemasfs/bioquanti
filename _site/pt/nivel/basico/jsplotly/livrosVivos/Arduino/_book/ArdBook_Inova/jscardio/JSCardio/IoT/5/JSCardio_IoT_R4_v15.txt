@@ -1,0 +1,307 @@
+/* JSCardio IoT v1.5 — ArdBook / JSPlotly
+   Cole no Ace e clique em Add/Adicionar.
+   Firmware compatível: JSCardio_R4_WiFi_v14.ino (já instalado no R4).
+   SIMULACAO=true: onda didática artificial, sem eletrodos em pessoas.
+   O painel usa somente a área #grafico (ao lado do Ace).
+*/
+(async function () {
+  'use strict';
+  if (typeof window.__JSCardioStop === 'function') {
+    try { await window.__JSCardioStop(); } catch (_) {}
+  }
+  const host = document.getElementById('grafico');
+  if (!host) { alert('JSCardio: não encontrei #grafico no JSPlotly.'); return; }
+  if (typeof Plotly === 'undefined') { alert('JSCardio: Plotly.js não está disponível.'); return; }
+
+  // Não altera nem reposiciona o editor Ace.
+  host.replaceChildren();
+  const oldStyle = document.getElementById('jscardio-css');
+  if (oldStyle) oldStyle.remove();
+  const style = document.createElement('style');
+  style.id = 'jscardio-css';
+  style.textContent = `
+    #grafico{min-width:0!important;overflow-x:hidden!important;}
+    #jscardio{font:13px system-ui,Arial,sans-serif;color:#233541;box-sizing:border-box;
+      width:100%;min-width:0;max-width:100%;padding:10px 12px 12px;
+      background:linear-gradient(135deg,#f6f8f9,#dfe5e9);border:1px solid #a9b5bf;
+      border-radius:13px;box-shadow:inset 0 1px 0 #fff;}
+    #jscardio *{box-sizing:border-box;}
+    #jscardio .jc-title{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+    #jscardio .jc-title strong{color:#174b64;font-size:18px;letter-spacing:.2px;}
+    #jscardio .jc-sub{font-size:11px;color:#526b78;}
+    #jscardio .jc-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:7px 0;}
+    #jscardio button{background:linear-gradient(#fff,#d9e3e9);border:1px solid #98a9b5;
+      border-radius:7px;padding:6px 10px;font:600 12px system-ui;cursor:pointer;color:#274b60;}
+    #jscardio button:hover{background:#fff;} #jscardio button:disabled{opacity:.5;cursor:default;}
+    #jscardio .jc-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:8px 0;}
+    #jscardio .jc-card{background:linear-gradient(#fff,#edf2f4);border:1px solid #c2cdd3;
+      border-radius:9px;padding:8px;text-align:center;min-width:0;}
+    #jscardio .jc-value{font-size:21px;font-weight:750;font-variant-numeric:tabular-nums;color:#17637d;}
+    #jscardio .jc-label{font-size:11px;color:#5d747f;}
+    #jscardio .jc-dot{display:inline-block;width:9px;height:9px;background:#9aa6ac;border-radius:50%;margin-right:5px;}
+    #jscardio .jc-dot.on{background:#18a260;} #jscardio .jc-dot.err{background:#df8040;}
+    #jscardio .jc-plot{width:100%;height:285px;min-width:0;background:#fff;border:1px solid #b9c7ce;border-radius:8px;overflow:hidden;}
+    #jscardio .jc-foot{font-size:11px;color:#59707e;margin-top:6px;line-height:1.4;}
+    @media(max-width:700px){#jscardio .jc-value{font-size:16px;}#jscardio .jc-card{padding:6px 3px;}}
+  `;
+  document.head.appendChild(style);
+
+  const root = document.createElement('div');
+  root.id = 'jscardio';
+  root.innerHTML = `
+    <div class="jc-title"><strong>♥ JSCardio <span class="jc-sub">| ECG didático · ArdBook</span></strong>
+      <span id="jc-state"><i class="jc-dot"></i>Desconectado</span></div>
+    <div class="jc-row">
+      <input id="jc-ip" placeholder="IP do R4 (ex.: 192.168.1.50)" style="flex:1;min-width:140px;padding:7px;border:1px solid #99aab6;border-radius:7px" />
+      <button id="jc-connect">Conectar WiFi</button>
+      <button id="jc-disconnect" disabled>Desconectar</button>
+      <button id="jc-demo">Demo sem Arduino</button>
+      <button id="jc-clear">Limpar</button>
+      <button id="jc-csv">CSV</button>
+    </div>
+    <div class="jc-cards">
+      <div class="jc-card"><div class="jc-label">Frequência simulada</div><div class="jc-value" id="jc-bpm">—</div><div class="jc-label">BPM</div></div>
+      <div class="jc-card"><div class="jc-label">Intervalo R–R</div><div class="jc-value" id="jc-rr">—</div><div class="jc-label">ms</div></div>
+      <div class="jc-card"><div class="jc-label">Última leitura</div><div class="jc-value" id="jc-adc">—</div><div class="jc-label">ADC / 1023</div></div>
+    </div>
+    <div class="jc-row" style="justify-content:space-between">
+      <span id="jc-mode">Modo: aguardando</span><span id="jc-leads">LO+: — | LO−: —</span>
+    </div>
+    <div class="jc-row" style="justify-content:space-between;font-size:11px;color:#48606e;gap:7px">
+      <span id="jc-stats">Recebidas: 0 · perdas: 0 · taxa: — pts/s</span>
+      <span id="jc-batch">Lote: —</span>
+    </div>
+    <div id="jc-plot" class="jc-plot"></div>
+    <div class="jc-foot" id="jc-info">Janela de 8 s • 250 amostras/s (alvo) • Valores ADC, não mV.
+      Simulação sintética: não representa ECG clínico. Não conectar eletrodos a pessoas nesta montagem USB de bancada.</div>
+  `;
+  host.appendChild(root);
+  const el = id => root.querySelector('#' + id);
+  const plot = el('jc-plot');
+  const MAX_POINTS = 2200, WIN_MS = 8000;
+  let samples = [], records = [], rrHistory = [], lastPeak = null, armed = true;
+  let prevAdc = null, stopping = false;
+  let wifiTimer=null, wifiActive=false, wifiBusy=false, wifiSeq=0, wifiSession=0, missed=0;
+  let demoTimer = null, demoStart = 0, lastDraw = 0, timerDraw = null;
+  let mode = null, ready = false, renderBusy = false;
+  let received=0, rxWindowCount=0, rxWindowStart=0, lastSampleSeq=null;
+  const GAP_MS=12; // Amostragem nominal 4 ms; >12 ms significa intervalo nao representado.
+
+  function labelState(message, status='') {
+    el('jc-state').innerHTML = `<i class="jc-dot ${status}"></i>${message}`;
+  }
+  function resetData() {
+    samples = []; records = []; rrHistory = []; lastPeak = null; armed = true; prevAdc = null;
+    received=0;rxWindowCount=0;rxWindowStart=0;lastSampleSeq=null;missed=0;
+    el('jc-stats').textContent='Recebidas: 0 · perdas: 0 · taxa: — pts/s';
+    el('jc-batch').textContent='Lote: —';
+    el('jc-bpm').textContent = '—'; el('jc-rr').textContent = '—'; el('jc-adc').textContent = '—';
+    render();
+  }
+  function setMode(m) {
+    if (mode !== m) {
+      mode = m;
+      el('jc-mode').textContent = m === 1 ? 'Modo: ECG sintético' : 'Modo: leitura AD8232 (sem validação clínica)';
+      el('jc-bpm').textContent = '—'; el('jc-rr').textContent = '—';
+      lastPeak = null; rrHistory = []; armed = true; prevAdc = null;
+      el('jc-info').textContent = m === 1
+        ? 'SIMULADO: P–QRS–T artificial; BPM calculado entre picos R (~66,7 BPM esperados). Não usar como ECG clínico.'
+        : 'AD8232: tensão de saída convertida em contagens ADC. Sem análise clínica ou BPM automático neste modo. Não conectar eletrodos a pessoas nesta montagem USB de bancada.';
+    }
+  }
+  // Discriminador de pico R apenas para o pulso sintético do sketch, centro próximo de ADC 590.
+  function detectPeak(ms, adc) {
+    if (mode !== 1) return;
+    if (adc < 390) armed = true; // rearme após voltar à linha de base
+    if (armed && adc > 470 && (lastPeak === null || ms-lastPeak > 450)) {
+      armed = false;
+      if (lastPeak !== null) {
+        const dt = ms-lastPeak;
+        if (dt >= 450 && dt <= 2000) {
+          rrHistory.push(dt); if (rrHistory.length > 5) rrHistory.shift();
+          const mean = rrHistory.reduce((a,b)=>a+b,0)/rrHistory.length;
+          el('jc-rr').textContent = mean.toFixed(0);
+          el('jc-bpm').textContent = (60000/mean).toFixed(1);
+        }
+      }
+      lastPeak = ms;
+    }
+  }
+  function ingest(line, seq=null) {
+    line = line.trim();
+    if (!line || line.startsWith('#')) return;
+    const cols = line.split(',');
+    if (cols.length < 5) return;
+    const [ms, adc, loP, loM, m] = cols.map(s=>Number(s.trim()));
+    if (![ms,adc,loP,loM,m].every(Number.isFinite) || adc < 0 || adc > 1023 || (m!==0 && m!==1)) return;
+    setMode(m);
+    el('jc-adc').textContent = String(Math.round(adc));
+    el('jc-leads').textContent = `LO+: ${loP} | LO−: ${loM}`;
+    if (samples.length && (ms-samples[samples.length-1].ms>GAP_MS ||
+        (seq!==null && lastSampleSeq!==null && seq>lastSampleSeq+1))) {
+      // null impede a interpolacao grafica entre pontos desconectados.
+      samples.push({ms,adc:null});
+      lastPeak=null;rrHistory=[];armed=true;
+    }
+    samples.push({ms,adc});
+    if(seq!==null)lastSampleSeq=seq;
+    if (samples.length > MAX_POINTS) samples.splice(0,samples.length - MAX_POINTS);
+    records.push([ms,adc,loP,loM,m]);
+    if (records.length > 60000) records.splice(0,records.length - 60000);
+    detectPeak(ms, adc);
+  }
+  const layout = {
+    margin:{l:58,r:18,t:28,b:44},paper_bgcolor:'#fff',plot_bgcolor:'#fbfcfd',
+    xaxis:{title:{text:'Tempo (s)',font:{size:11}},gridcolor:'#e5ebee',zeroline:false,range:[0,8]},
+    yaxis:{title:{text:'ADC',font:{size:11}},gridcolor:'#e5ebee',zeroline:false,range:[200,650]},
+    showlegend:false,hovermode:'closest',font:{family:'Arial, sans-serif',size:11,color:'#415865'},
+    uirevision:'jscardio'
+  };
+  function render() {
+    if (stopping || renderBusy) return;
+    renderBusy=true;
+    const last = samples.length ? samples[samples.length-1].ms : 0;
+    const min = Math.max(0,last-WIN_MS);
+    const visible = samples.filter(p=>p.ms>=min);
+    const x=visible.map(p=>p.ms/1000), y=visible.map(p=>p.adc);
+    const validY=y.filter(v=>Number.isFinite(v));
+    const low = validY.length ? Math.min(...validY) : 200;
+    const high = validY.length ? Math.max(...validY) : 650;
+    const ymin = Math.max(0,Math.floor((low-45)/25)*25), ymax=Math.min(1023,Math.ceil((high+45)/25)*25);
+    Plotly.react(plot,[{x,y,type:'scattergl',mode:'lines',line:{color:'#cc3151',width:2.1},
+      connectgaps:false,name:'ECG',hovertemplate:'t=%{x:.3f} s<br>ADC=%{y}<extra></extra>'}],
+      {...layout,xaxis:{...layout.xaxis,range:[Math.max(0,last/1000-8),Math.max(8,last/1000)]},
+       yaxis:{...layout.yaxis,range:[ymin,ymax>ymin?ymax:ymin+100]}},
+      {responsive:true,displaylogo:false,modeBarButtonsToRemove:['lasso2d','select2d']}
+    ).then(()=>{ready=true;renderBusy=false;}).catch(()=>{renderBusy=false;});
+  }
+  function startRenderLoop() {
+    if (timerDraw) clearInterval(timerDraw);
+    timerDraw=setInterval(()=>{if (!stopping && samples.length) render();},220);
+  }
+  // Encerra a geracao offline; restabelece o botao de inicio.
+  function stopDemo() {
+    if (demoTimer !== null) {
+      clearInterval(demoTimer);
+      demoTimer = null;
+    }
+    el('jc-demo').textContent = 'Demo sem Arduino';
+    if (!wifiActive) el('jc-disconnect').disabled = true;
+  }
+  // Desconecta tanto a demo local quanto o R4, conforme o modo ativo.
+  function disconnectAll() {
+    stopDemo();
+    stopWiFi();
+    labelState('Desconectado');
+    el('jc-mode').textContent = 'Modo: pausado';
+  }
+  function stopWiFi() {
+    wifiActive=false; wifiSession++;
+    if(wifiTimer){clearInterval(wifiTimer);wifiTimer=null;}
+    el('jc-connect').disabled=false;el('jc-disconnect').disabled=demoTimer===null;
+    if(!stopping && demoTimer===null)labelState('Desconectado');
+  }
+  function getIP() {
+    let raw=el('jc-ip').value.trim();
+    raw=raw.replace(/^https?:\/\//i,'').replace(/\/.*$/,'').replace(/:80$/,'');
+    if(!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(raw))throw new Error('Informe o IP IPv4 do R4, por exemplo 192.168.1.50');
+    return raw;
+  }
+  async function pollWiFi(session) {
+    if(!wifiActive || wifiBusy || session!==wifiSession)return;
+    wifiBusy=true;
+    try {
+      const ip=getIP();
+      const url=`http://${ip}/data?after=${wifiSeq}`;
+      const ctrl=new AbortController();
+      const timeout=setTimeout(()=>ctrl.abort(),6000);
+      let response;
+      try {
+        // Navegadores modernos podem oferecer permissao para rede local.
+        // Em outros, HTTPS -> HTTP pode ser bloqueado: veja LEIA-ME.
+        response=await fetch(url,{cache:'no-store',signal:ctrl.signal});
+      } finally {clearTimeout(timeout);}
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const data=await response.text();
+      if(!wifiActive || session!==wifiSession)return;
+      let count=0;
+      for(const line of data.split(/\r?\n/)) {
+        const cols=line.trim().split(',');
+        if(cols.length!==6)continue;
+        const seq=Number(cols[0]);
+        if(!Number.isSafeInteger(seq)||seq<=wifiSeq)continue;
+        if(wifiSeq && seq>wifiSeq+1) missed+=seq-wifiSeq-1;
+        wifiSeq=seq;
+        ingest(cols.slice(1).join(','),seq);count++;
+        received++;rxWindowCount++;
+      }
+      const now=performance.now();
+      if(!rxWindowStart)rxWindowStart=now;
+      const seconds=(now-rxWindowStart)/1000;
+      if(seconds>=2){
+        el('jc-stats').textContent=`Recebidas: ${received} · perdas: ${missed} · taxa: ${(rxWindowCount/seconds).toFixed(0)} pts/s`;
+        rxWindowCount=0;rxWindowStart=now;
+      } else if(count) {
+        el('jc-stats').textContent=`Recebidas: ${received} · perdas: ${missed} · taxa: calculando…`;
+      }
+      el('jc-batch').textContent=`Lote: ${count}`;
+      labelState(`R4 WiFi conectado${missed?' · perdas '+missed:''}`,'on');
+    } catch(e) {
+      if(wifiActive && session===wifiSession){
+        labelState('Falha ao acessar R4','err');
+        el('jc-info').textContent='Falha HTTP: '+e.message+'. Se o JSPlotly estiver em HTTPS, abra o painel local com Ace (arquivo HTML incluido no pacote).';
+      }
+    } finally {wifiBusy=false;}
+  }
+  async function connect() {
+    stopDemo();stopWiFi();
+    try {getIP();}catch(e){alert(e.message);return;}
+    resetData();mode=null;wifiSeq=0;missed=0;
+    wifiActive=true; const session=wifiSession;
+    el('jc-connect').disabled=true;el('jc-disconnect').disabled=false;
+    labelState('Conectando ao R4...');
+    await pollWiFi(session);
+    if(wifiActive&&session===wifiSession)wifiTimer=setInterval(()=>pollWiFi(session),450);
+  }
+  // Gera exatamente o mesmo modelo numérico (P, Q, R, S, T) do sketch para demo offline.
+  function simulatedADC(ms) {
+    const phase = Math.floor(ms)%900;
+    const pulses=[[135,50,16],[310,14,-45],[330,12,250],[354,18,-75],[560,110,42]];
+    let result=340;
+    for (const [center,width,amp] of pulses){const d=Math.abs(phase-center);if(d<width)result+=Math.trunc(amp*(width-d)/width);}
+    return Math.min(1023,Math.max(0,result));
+  }
+  async function toggleDemo() {
+    if(demoTimer){disconnectAll();labelState('Demo pausada');return;}
+    stopWiFi();
+    resetData(); mode=null;
+    demoStart=performance.now();let idx=0;
+    demoTimer=setInterval(()=>{
+      const target=Math.floor((performance.now()-demoStart)/4);
+      const n=Math.min(100,target-idx);
+      for(let k=0;k<n;k++){const ms=idx*4;ingest(`${ms},${simulatedADC(ms)},0,0,1`);idx++;}
+    },40);
+    el('jc-demo').textContent='Pausar demo';
+    el('jc-disconnect').disabled=false;
+    labelState('Demo local ativa','on');
+  }
+  function exportCSV() {
+    if(!records.length){alert('JSCardio: nenhum dado para exportar.');return;}
+    const csv='ms,adc,loPlus,loMinus,modo\n'+records.map(r=>r.join(',')).join('\n')+'\n';
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='JSCardio_dados.csv';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  }
+  el('jc-connect').addEventListener('click',connect);
+  el('jc-disconnect').addEventListener('click',disconnectAll);
+  el('jc-demo').addEventListener('click',toggleDemo);
+  el('jc-clear').addEventListener('click',resetData);
+  el('jc-csv').addEventListener('click',exportCSV);
+  window.__JSCardioStop = async()=>{
+    stopping=true; stopDemo(); if(timerDraw){clearInterval(timerDraw);timerDraw=null;}
+    stopWiFi(); style.remove();
+  };
+  await Plotly.newPlot(plot,[{x:[],y:[],mode:'lines',type:'scattergl',line:{color:'#cc3151',width:2}}],layout,
+    {responsive:true,displaylogo:false});
+  startRenderLoop();
+})();

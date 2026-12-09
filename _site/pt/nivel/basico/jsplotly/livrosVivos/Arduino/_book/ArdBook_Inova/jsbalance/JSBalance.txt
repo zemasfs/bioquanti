@@ -1,0 +1,57 @@
+// JSBalance — colar no Ace do JSPlotly e clicar Add.
+// Painel autossuficiente; Web Serial requer Chromium, HTTPS ou localhost.
+(() => {
+  const old = document.getElementById('jsbalance-panel');
+  if (old) old.remove();
+  const host = document.createElement('section');
+  host.id = 'jsbalance-panel';
+  host.style.cssText = 'position:relative;box-sizing:border-box;width:100%;max-width:850px;margin:12px auto;padding:16px;background:linear-gradient(#e9edf1,#b6c0ca);border:2px solid #788998;border-radius:14px;color:#203040;font:14px Arial,sans-serif;box-shadow:0 5px 16px #0003;z-index:1';
+  host.innerHTML = `<div style="font-size:22px;font-weight:bold;margin-bottom:12px">⚖️ JSBalance <small style="font-size:12px">HX711 • massa e força</small></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+    <button id="jb-connect">Conectar Web Serial</button><button id="jb-tare">Tara</button><button id="jb-cal">Calibrar</button><button id="jb-clear">Limpar</button><button id="jb-csv">CSV</button>
+    <label>Massa padrão (g): <input id="jb-ref" type="number" value="100" min="1" style="width:70px"></label>
+    <label>g (m/s²): <input id="jb-g" type="number" value="9.80665" step="0.00001" style="width:85px"></label>
+  </div><div id="jb-status" style="margin-bottom:8px">● Desconectado — modo demonstração disponível</div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px"><div style="flex:1;background:#f9fcff;padding:12px;border-radius:8px"><b>Massa</b><div id="jb-mass" style="font-size:30px">— g</div></div><div style="flex:1;background:#f9fcff;padding:12px;border-radius:8px"><b>Força</b><div id="jb-force" style="font-size:30px">— N</div></div><div style="flex:1;background:#f9fcff;padding:12px;border-radius:8px"><b>Leitura bruta</b><div id="jb-raw" style="font-size:22px">—</div></div></div>
+  <div id="jb-plot" style="width:100%;height:330px;background:white;border-radius:8px"></div>
+  <p style="font-size:12px">Primeiro faça tara sem carga; depois coloque uma massa conhecida e clique Calibrar. Dados: <code>ms,raw</code>. <button id="jb-demo">Simular</button></p>`;
+  const target = document.querySelector('#plotly-graph, #graph, #ecran, #screen, .plotly-container') || document.body;
+  target.appendChild(host);
+  const $ = id => host.querySelector('#' + id);
+  const st = $('jb-status');
+  let port, reader, abort = false, buffer = '', zero = null, factor = null, latest = null, points = [], demoT = 0;
+  const setStatus = s => st.textContent = '● ' + s;
+  function graph() {
+    if (typeof Plotly === 'undefined') { $('jb-plot').textContent = 'Plotly não encontrado: abra pelo JSPlotly.'; return; }
+    const p = points.slice(-400);
+    Plotly.react($('jb-plot'), [
+      {x:p.map(v=>v.t),y:p.map(v=>v.m),mode:'lines',name:'Massa (g)',line:{color:'#1365b8'}},
+      {x:p.map(v=>v.t),y:p.map(v=>v.f),mode:'lines',name:'Força (N)',yaxis:'y2',line:{color:'#d15c17'}}
+    ],{margin:{l:55,r:55,t:20,b:45},paper_bgcolor:'white',plot_bgcolor:'#f8fbfe',xaxis:{title:'Tempo (s)'},yaxis:{title:'Massa (g)'},yaxis2:{title:'Força (N)',overlaying:'y',side:'right'},legend:{orientation:'h',y:1.14}},{responsive:true,displaylogo:false});
+  }
+  function receive(t, raw) {
+    if (!Number.isFinite(t) || !Number.isFinite(raw)) return;
+    latest = raw;
+    const m = zero === null || factor === null ? null : (raw-zero)/factor;
+    const f = m === null ? null : m/1000 * Number($('jb-g').value);
+    $('jb-raw').textContent = String(Math.round(raw));
+    $('jb-mass').textContent = m === null ? 'Calibrar' : m.toFixed(2)+' g';
+    $('jb-force').textContent = f === null ? 'Calibrar' : f.toFixed(4)+' N';
+    points.push({t:t/1000,raw,m,f}); if(points.length>2000)points.shift();
+    if(points.length%3===0)graph();
+  }
+  $('jb-tare').onclick=()=>{if(latest===null)return setStatus('Aguardando leituras');zero=latest;setStatus('Tara aplicada');};
+  $('jb-cal').onclick=()=>{const ref=Number($('jb-ref').value);if(latest===null||zero===null||!(ref>0)||latest===zero)return setStatus('Faça tara e aplique massa padrão > 0');factor=(latest-zero)/ref;setStatus('Calibrado: '+factor.toFixed(3)+' contagens/g');};
+  $('jb-clear').onclick=()=>{points=[];graph();};
+  $('jb-csv').onclick=()=>{const csv='tempo_s,raw,massa_g,forca_N\n'+points.map(p=>[p.t,p.raw,p.m??'',p.f??''].join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='jsbalance.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
+  $('jb-demo').onclick=()=>{demoT+=100;const mass=demoT<1500?0:demoT<4000?100:demoT<6500?250:50;receive(demoT,830000+mass*430+Math.round(Math.random()*80-40));setStatus('Demonstração: clique Simular para avançar');};
+  $('jb-connect').onclick=async()=>{
+    if(!('serial' in navigator))return setStatus('Web Serial indisponível: use Chrome/Edge em HTTPS');
+    if(port){abort=true;try{await reader?.cancel()}catch(e){}return;}
+    try{port=await navigator.serial.requestPort();await port.open({baudRate:115200});abort=false;setStatus('Conectado');$('jb-connect').textContent='Desconectar';
+      const decoder=new TextDecoder();reader=port.readable.getReader();
+      while(!abort){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let idx;while((idx=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,idx).trim();buffer=buffer.slice(idx+1);const parts=line.split(',').map(Number);if(parts.length===2&&parts.every(Number.isFinite))receive(parts[0],parts[1]);}}
+    }catch(e){setStatus('Serial: '+e.message);}finally{try{reader?.releaseLock()}catch(e){}reader=null;try{await port?.close()}catch(e){}port=null;$('jb-connect').textContent='Conectar Web Serial';setStatus('Desconectado');}
+  };
+  graph();
+})();

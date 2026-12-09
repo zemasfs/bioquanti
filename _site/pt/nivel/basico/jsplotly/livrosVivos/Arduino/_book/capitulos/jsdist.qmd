@@ -1,0 +1,218 @@
+---
+title: "JSDist: distância por ultrassom com HC-SR04"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+Depois do JSBlink, que apresentou estados digitais, e do JSLDR, que permitiu observar uma grandeza analógica, o **JSDist** introduz uma medida indireta: o sensor HC-SR04 estima distâncias pelo *tempo de voo* de uma onda ultrassônica. O Arduino Nano realiza a medida e o JSPlotly apresenta sua evolução no tempo.
+
+**Depois de explorar, você consegue:**
+
+- reconhecer as funções dos pinos `VCC`, `TRIG`, `ECHO` e `GND`;
+- explicar por que o tempo de propagação é dividido por dois;
+- relacionar tempo de eco, velocidade do som e distância;
+- acompanhar leituras em tempo real usando Arduino, Web Serial e JSPlotly;
+- introduzir a ideia de calibração;
+- realizar uma calibração linear de dois pontos e distinguir leituras brutas e corrigidas;
+- discutir incerteza, limitações de detecção e a influência de superfícies e temperatura;
+- usar um osciloscópio para medir grandezas envolvidas no módulo ultrassônico.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Como o HC-SR04 mede distância?
+
+O sensor emite um curto trem de pulsos ultrassônicos, em torno de *40 kHz*. Depois, o módulo sinaliza pelo pino `ECHO` o intervalo relacionado ao trânsito do som até o obstáculo e de volta ao sensor. O Arduino mede a duração desse pulso com `pulseIn()`.
+
+Como o som percorre o caminho de *ida e volta*, a distância até o obstáculo é:
+
+$$
+d=\frac{v\,t}{2},
+$$
+
+em que $d$ é a distância, $v$ a velocidade do som e $t$ o tempo de eco. Para temperatura próxima de 20 °C, podemos usar $v\approx343\ \mathrm{m\,s^{-1}}$. Com $t$ em microssegundos, obtemos a aproximação prática:
+
+$$
+d\,(\mathrm{cm})\approx\frac{t\,(\mu\mathrm{s})}{58,3}.
+$$
+
+*Exemplo.* Se o eco durar $1.750\ \mu\mathrm{s}$, a distância estimada será aproximadamente $30,0\ \mathrm{cm}$. O valor não representa o tamanho do obstáculo, mas a distância entre ele e o sensor. 
+
+*Resumindo:*
+* TRIG: um pulso elétrico de aproximadamente 10 µs é iniciado pelo Arduino, iniciando a medição;
+* Emissão: o HC-SR04 transmite uma sequência de ciclos ultrassônicos a 40 kHz (8 ciclos);
+* Recepção: o transdutor detecta a onda refletida pelo objeto;
+* ECHO: o módulo gera um pulso elétrico digital cuja largura corresponde ao tempo de ida e volta do ultrassom.
+
+## Uma primeira ideia de calibração
+
+A distância calculada depende de hipóteses, especialmente da velocidade do som, que varia com a temperatura. Além disso, o alinhamento e as características do objeto podem afetar a leitura. Podemos comparar o sensor com uma régua e estabelecer uma correção linear:
+
+$$
+d_{\mathrm{corrigida}}=a\,d_{\mathrm{bruta}}+b.
+$$
+
+Usando duas distâncias conhecidas, $D_1$ e $D_2$, e as leituras correspondentes do sensor, $M_1$ e $M_2$:
+
+$$
+a=\frac{D_2-D_1}{M_2-M_1},\qquad b=D_1-aM_1.
+$$
+
+Uma *calibração de dois pontos* determina exatamente essa reta, embora não forneça uma comprovação estatística da linearidade, pois isso exige medir ao menos uma terceira distância, não utilizada na calibração.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico (5 V) ou Uno R3;
+- módulo ultrassônico HC-SR04;
+- protoboard e quatro fios de conexão (jumpers);
+- cabo USB de dados, computador com Arduino IDE;
+- régua ou trena e um objeto com superfície plana;
+- navegador com suporte à Web Serial (por exemplo, Chrome ou Edge em ambiente compatível).
+
+## Ligações elétricas
+
+| Pino do HC-SR04 | Arduino Nano | Função |
+|:--|:--|:--|
+| `VCC` | `5V` | Alimentação |
+| `TRIG` | `D9` | Pulso de disparo |
+| `ECHO` | `D10` | Pulso de duração do eco |
+| `GND` | `GND` | Terra comum |
+
+Não é necessário resistor externo nessa montagem com o **Nano clássico de 5 V**. O pino `ECHO` fornece sinal de 5 V.
+
+*OBS:* não o conecte diretamente a entradas de placas de 3,3 V*, como muitas ESP32, sem adaptação de nível lógico. Confira as inscrições reais dos pinos na sua placa antes de ligar a alimentação.
+
+![Montagem ilustrativa do JSDist com Arduino Nano e sensor HC-SR04. A tabela de conexões acima é a referência para a fiação real.](../figuras/jsdist/circuit/jsdist_circ.png){#fig-jsdist-circuito width="85%"}
+
+
+![Montagem do protótipo com sensor ultrassônico HC-SR04 para medidas de distância.](../figuras/jsdist/fotos/jsdist.jpeg){#fig-jsdist width="60%"}       
+
+
+## Sketch
+
+O Arduino envia o tempo de eco (em $\mu$s) e a distância estimada (em cm), a *115200 baud*, aproximadamente a cada 200 ms. Se não receber um eco válido dentro do intervalo limite, comunica `Sem eco`.
+
+```{.cpp filename="jsdist.ino"}
+const int trigPin = 9;
+const int echoPin = 10;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  digitalWrite(trigPin, LOW);
+}
+
+void loop() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  unsigned long duracao = pulseIn(echoPin, HIGH, 30000);
+  if (duracao > 0) {
+    float distancia = duracao * 0.0343 / 2.0;
+    Serial.print("Echo: ");
+    Serial.print(duracao);
+    Serial.print(" us   Distancia: ");
+    Serial.print(distancia, 1);
+    Serial.println(" cm");
+  } else {
+    Serial.println("Sem eco");
+  }
+  delay(200);
+}
+```
+
+A instrução `pulseIn(..., 30000)` limita a espera por um pulso de eco a cerca de 30 ms. A leitura não é um cronômetro perfeito e a faixa útil do módulo depende também da geometria e reflexão da superfície.
+:::
+
+::: {.callout-warning}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento
+
+1. Faça as conexões com o Arduino desligado e confira os quatro pinos do HC-SR04.
+2. Carregue o sketch `jsdist.ino` pela Arduino IDE.
+3. Abra o Monitor Serial a *115200 baud*. Coloque uma superfície plana diante do sensor, aproximadamente a 20 cm, e observe as linhas `Echo: ... Distancia: ... cm`.
+4. Feche o Monitor Serial para liberar a porta. Abra o [JSPlotly padrão](../apps/JSPlotly2q_padrao.html) e carregue o script [JSDist](../apps/JSDist.js) no editor Ace.
+5. Execute o script e clique em *Conectar*. Mantenha o objeto imóvel, depois aproxime-o e afaste-o lentamente. Observe a leitura numérica e o gráfico *distância × tempo*.
+6. Para calibrar, coloque o alvo a uma distância conhecida, por exemplo *10 cm*; digite `10` no primeiro campo de referência e use *Capturar 1*.
+7. Mude o alvo para *30 cm*, digite `30` no segundo campo e clique em *Capturar 2*. Observe os coeficientes da correção linear.
+8. Posicione o alvo a *20 cm*, sem reutilizar essa posição na calibração. Compare a leitura bruta com a corrigida e anote os desvios.
+9. Clique em *Zerar calibração* para retornar à leitura bruta, ou em *Desconectar* para encerrar a aquisição.
+
+*Nota prática:* mantenha a face do objeto aproximadamente perpendicular ao eixo do sensor; objetos muito pequenos, inclinados ou macios podem produzir leituras instáveis ou ausência de eco.
+
+## Interpretação 
+
+O eixo horizontal indica o tempo de aquisição, e o vertical, a distância estimada em centímetros. A curva se eleva quando o objeto se afasta e diminui quando ele se aproxima. Eventuais saltos podem indicar reflexões inadequadas, ruído ou mudança de alvo.
+ 
+A calibração modifica a *interpretação numérica* da leitura, mas não altera o funcionamento físico do HC-SR04. Uma melhoria no ponto intermediário é evidência útil; entretanto, é preciso repetir medições em diferentes posições para avaliar a exatidão e a estabilidade da correção.
+:::
+
+::: {.callout-tip}
+# SUGESTÃO ![](../figuras/icons/fruto_bg.png){width=7%}
+
+1. Construa uma pequena tabela com *distância da régua, distância bruta, distância corrigida e erro absoluto* em pelo menos cinco posições. Use 10 e 30 cm para calibrar, reservando as demais posições para testar a reta.
+2. Compare um livro de capa dura, uma superfície inclinada e um tecido. Em quais condições o eco se torna menos confiável? 
+3. Explore o tempo necessário para o som chegar e voltar: para um alvo a 50 cm, qual é aproximadamente o percurso total da onda?
+:::
+
+::: {.callout-note}
+# APROFUNDANDO... ![](../figuras/icons/semente_bg.png){width=7%}
+
+## Temperatura e velocidade do som
+
+Uma aproximação para o ar em temperaturas ambientes é:
+
+$$
+v\,(\mathrm{m/s})\approx331,3+0,606\,T\,(^\circ\mathrm{C}).
+$$
+
+Assim, variações de temperatura podem alterar a distância calculada mesmo que o objeto permaneça parado, se o software adotar uma velocidade fixa. Nesse caso, será que um *fator de calibração* estabelecido em uma sala fria continuará adequado numa sala aquecida?
+
+:::
+
+::: {.callout-important title="Usando um osciloscópio"} 
+
+O *osciloscópio* é um instrumento que permite visualizar a variação de sinais elétricos ao longo do tempo, representando a tensão (V) no eixo vertical e o tempo (s) no horizontal. Diferentemente do multímetro, que fornece principalmente valores numéricos, o osciloscópio revela a forma, a amplitude, a duração e a frequência dos sinais.
+
+Para esta atividade, pode-se utilizar um equipamento de bancada ou um osciloscópio de baixo portátil de baixo custo, para observar os pulsos digitais do sensor HC-SR04. 
+
+*Procedimento:*
+
+1. Conecte a ponta de prova do osciloscópio ao pino `ECHO` e a referência ao `GND` (pode usar um jumper na mesma linha na protoboard); deve-se visualizar um pulso de aproximadamente 5 V cuja duração corresponde ao tempo de ida e volta do ultrassom. Assim, pode-se verificar experimentalmente a relação:
+
+$$
+d(\mathrm{cm}) \approx \frac{t(\mu s)}{58}
+$$
+
+2. Para iniciar, utilizar *acoplamento DC*, escala vertical de aproximadamente 2 V/div e base de tempo de 500 µs/div, ajustando-a conforme a distância.
+3. Posicione um objeto a uma distância pequena, observer a largura do pulso `ECHO` no osciloscópio;
+4. Sem alterar as conexões, aumente a distância aos poucos, e observe como se apresenta a largura da onda quadrada do pulso;
+5. Compare os valores calculados com aqueles apresentados pelo JSDist. 
+   
+
+O mesmo instrumento poderá ser empregado em outros protótipos para investigar sinais PWM, oscilações, ruídos e respostas temporais de circuitos eletrônicos.
+
+No sensor HC-SR04, o pino `ECHO` emite um pulso com frequência acústica nominal de 40kHz e cuja *largura* é proporcional à distância em que se encontra um objeto. O TRIG dispara a medição, enquanto o ECHO informa o tempo de ida e volta pelo transdutor ultrassônico do HC-SR04. 
+
+Assim, pode-se observar diretamente esse pulso e estimar sua duração no eixo do tempo. Objetos mais próximos produzem pulsos mais estreitos, enquanto objetos mais distantes produzem pulsos mais largos, permitindo relacionar experimentalmente a largura do pulso com a distância medida pelo sensor.
+
+A @fig-oscilo2 apresenta um resultado para a largura do pulso obtida num oscilocópio portátil Fnirsi DSO-152 a curta (A) e longa (B) distância do sensor HC-SR04.
+
+![Um exemplo de pulso recebido pelo sensor HC-SR04 com variação de distância. Note a diferença de largura a curta (A) e longa (B) distância do objeto do pulso observado pelo osciloscópio (Fnirsi DSO-152).](../figuras/jsdist/fotos/oscilo2.png){#fig-oscilo2}  
+ 
+Nesse experimento, perceba que, apesar dos picos detectados possuirem uma tensão igual em torno de ~5V, as larguras dos pulsos ECHO recebidos, e que representam o tempo de ida e volta do ultrassom (não o período entre pulsos consecutivos), acompanham a distância entre o sensor e o objeto. 
+
+:::  
+
+

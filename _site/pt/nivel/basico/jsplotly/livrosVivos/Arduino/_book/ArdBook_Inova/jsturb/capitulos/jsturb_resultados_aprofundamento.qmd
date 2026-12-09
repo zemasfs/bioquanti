@@ -1,0 +1,39 @@
+## Resultados experimentais: adições sucessivas de leite
+
+![Resposta instrumental e índice relativo de turbidez durante a transferência da sonda do ar para a água destilada, seguida de três adições sucessivas de 1 mL de leite.](../figuras/jsturb/result/jsturb_res2.webp){#fig-jsturb-leite width="100%"}
+
+Na @fig-jsturb-leite, a sonda inicialmente em contato com o ar apresenta tensão próxima de 2,29 V. Após a imersão em água destilada, o sinal se estabiliza em torno de 2,55 V, permitindo a captura da referência clara. A primeira adição de 1 mL de leite, aproximadamente aos 125 s, reduz a tensão para cerca de 2,27 V, constituindo a referência turva. As adições seguintes, próximas de 164 e 201 s, produzem novos patamares em torno de 2,07 e 1,864 V, respectivamente. Os transientes durante a manipulação podem decorrer da movimentação da sonda, da mistura e de bolhas; suas causas não foram isoladas experimentalmente.
+
+A diminuição progressiva da tensão é consistente com a atenuação da radiação transmitida pela dispersão coloidal do leite, que contém, entre outros constituintes, glóbulos de gordura e micelas de caseína. Os patamares evidenciam a capacidade de discriminar as condições experimentais. A última captura apresenta média de 1,864 V e desvio-padrão de 0,0010 V nas últimas 20 leituras processadas. Essa dispersão de curto prazo não equivale à exatidão nem à resolução do instrumento. A diferença entre os degraus sugere investigar a linearidade, sem permitir concluir sobre ela sem replicatas e controle dos volumes. O volume inicial de água não foi informado; portanto, os valores de 1, 2 e 3 mL representam volumes acumulados de leite, não concentrações.
+
+### A matemática por trás do botão Aplicar
+
+Os botões **Capturar clara** e **Capturar turva** calculam a média das últimas 20 leituras e armazenam as tensões de referência $V_c$ e $V_t$. O botão **Aplicar = Add** ativa a transformação afim da @eq-jsturb-index, tanto para os dados armazenados quanto para as novas leituras. Neste ensaio, $V_c=2{,}54748$ V e $V_t=2{,}27028$ V, com diferença de $0{,}27720$ V. Assim,
+
+$$
+J(V)=100\frac{2{,}54748-V}{0{,}27720}.
+$$ {#eq-jsturb-index-exp}
+
+Para a última tensão média indicada, $V=1{,}864$ V, obtém-se $J\approx246{,}57\%$. Para o patamar intermediário estimado em 2,07 V, obtém-se aproximadamente 172,25%. A sensibilidade da transformação matemática é
+
+$$
+\frac{dJ}{dV}=-\frac{100}{0{,}27720}\approx -360{,}75\;\mathrm{p.p.\,V^{-1}}.
+$$ {#eq-jsturb-index-gain}
+
+Esse coeficiente é o ganho da conversão de escala, não a sensibilidade analítica em função da concentração. A dispersão de 1 mV corresponde, nessa transformação, a aproximadamente 0,36 ponto percentual. A escala não é limitada a 0–100%: a referência turva é arbitrária e as adições posteriores extrapolam sua resposta. O índice não representa porcentagem de leite, perda percentual de intensidade luminosa nem turbidez em NTU. O valor obtido no ar também não representa turbidez da água: a mudança de meio altera as interfaces ópticas.
+
+::: {.callout-tip}
+## Aprofundando: instrumentação óptica e fototransistor
+
+Diferentemente do eletrodo de pH, cuja membrana estabelece uma interface físico-química com a solução, uma sonda óptica pode investigar o meio por meio da radiação que o atravessa. A parte selada da sonda fica em contato com a água, mas os componentes eletrônicos podem permanecer isolados dela. Em uma geometria de transmissão, um emissor luminoso, frequentemente um LED infravermelho, lança radiação através de uma janela transparente e do espaço ocupado pela amostra. Outra janela permite que uma fração dessa radiação alcance o fotodetector. As partículas do leite espalham a luz em várias direções; parte da radiação deixa de alcançar o detector. A absorção, as reflexões e a geometria também podem contribuir para a resposta observada.
+
+Em um fototransistor bipolar, os fótons absorvidos na região fotossensível geram pares elétron-lacuna, produzindo uma fotocorrente que atua como uma corrente de base. A ação transistor amplifica essa corrente. Em um modelo simplificado, dentro da região ativa e para comprimento de onda e temperatura fixos,
+
+$$
+I_C\approx I_{\mathrm{esc}}+\beta\mathcal{R}_\lambda P_{\mathrm{det}},
+$$ {#eq-jsturb-fototransistor}
+
+em que $I_C$ é a corrente de coletor, $I_{\mathrm{esc}}$ é a corrente no escuro, $\beta$ é um ganho efetivo de corrente, $\mathcal{R}_\lambda$ é a responsividade primária (A/W) e $P_{\mathrm{det}}$ é a potência óptica incidente no detector (W). A expressão é ilustrativa e não descreve saturação ou todas as não linearidades do dispositivo. Uma resistência de carga converte corrente em tensão: em uma topologia com leitura no emissor, $V_E=R_E I_E$; em uma topologia com resistência no coletor, $V_C=V_{CC}-R_C I_C$. O condicionador pode introduzir ganho, inversão e deslocamento. Por isso, o sentido da resposta depende do circuito; no JSTurb, a tensão diminuiu com as adições de leite. O esquema interno e o tipo exato de fotodetector da unidade utilizada não foram confirmados, de modo que o fototransistor é apresentado como modelo didático de transdução, não como identificação comprovada do componente.
+
+A cadeia instrumental compreende emissão, interação óptica com a amostra, fotodetecção, conversão corrente-tensão, condicionamento, digitalização pelo ADC do Arduino, transmissão Web Serial e conversão matemática no JSPlotly. O mensurando é a turbidez de interesse, enquanto o detector responde diretamente à potência óptica recebida. O Arduino mede uma tensão e o software calcula um índice relativo. Assim, a informação da amostra chega ao sistema eletrônico por meio da luz, sem exigir contato elétrico entre os elementos optoeletrônicos e a solução. Manter profundidade, geometria, iluminação externa e limpeza das janelas constantes é essencial para comparar as medidas.
+:::

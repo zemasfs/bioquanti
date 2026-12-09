@@ -1,0 +1,158 @@
+---
+title: "JSServo: controle de posição com SG90"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+Após explorar sensores no JSBlink, JSLDR, JSDist e JSMotion, o **JSServo** introduz um *atuador*: o microservomotor SG90. Agora o computador envia comandos ao Arduino via Web Serial, que controla a posição angular do servo.
+
+**Depois de explorar, você consegue:** distinguir sensor de atuador; relacionar largura de pulso e posição angular; conectar um servo com alimentação apropriada; enviar comandos pelo JSPlotly; interpretar a diferença entre posição solicitada e posição medida.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Como funciona um servomotor?
+
+O SG90 integra motor CC, engrenagens, circuito de controle e realimentação interna de posição. Diferentemente de um motor CC convencional, ele recebe um comando de posição e procura alcançar o ângulo correspondente dentro de seus limites mecânicos.
+
+O controle é realizado por pulsos repetidos aproximadamente a cada $T=20\,\mathrm{ms}$ ($f\approx50\,\mathrm{Hz}$). Em servos típicos, pulsos próximos de 1 ms, 1,5 ms e 2 ms correspondem aproximadamente às posições 0°, 90° e 180°. Os valores reais variam conforme o modelo.
+
+$$f=\frac{1}{T},\qquad D=\frac{t_{\mathrm{pulso}}}{T}\times100\%.$$
+
+Para $T=20\,\mathrm{ms}$ e $t_{\mathrm{pulso}}=1{,}5\,\mathrm{ms}$, o ciclo ativo é $D=7{,}5\%$. **Não confundir** o sinal de controle do servo com o PWM convencional produzido por `analogWrite()`: aqui empregamos a biblioteca `Servo`, que gera temporização apropriada.
+
+## O trem de pulsos: como o SG90 interpreta o comando?
+
+O sinal recebido pelo SG90 no fio laranja é um **trem de pulsos digitais**: a tensão alterna entre nível baixo (aproximadamente 0 V) e nível alto (aproximadamente 5 V no Nano clássico), repetindo-se em intervalos regulares. O período habitual é próximo de $20\,\mathrm{ms}$, isto é, cerca de 50 pulsos por segundo. **A largura do pulso em nível alto**, e não a tensão média, informa ao circuito do servo a posição desejada.
+
+Para fins didáticos, considere os seguintes valores *aproximados* (a faixa efetiva varia conforme o modelo e a calibração):
+
+| Posição solicitada | Tempo em nível alto ($t_H$) | Tempo em nível baixo, para $T=20\,\mathrm{ms}$ | Ciclo ativo ($D$) |
+|:--|--:|--:|--:|
+| $0^\circ$ | $1{,}0\,\mathrm{ms}$ | $19{,}0\,\mathrm{ms}$ | $5{,}0\%$ |
+| $90^\circ$ | $1{,}5\,\mathrm{ms}$ | $18{,}5\,\mathrm{ms}$ | $7{,}5\%$ |
+| $180^\circ$ | $2{,}0\,\mathrm{ms}$ | $18{,}0\,\mathrm{ms}$ | $10{,}0\%$ |
+
+As relações fundamentais são:
+
+$$
+T=t_H+t_L,\qquad f=\frac{1}{T},\qquad D=100\frac{t_H}{T}\,\%.
+$$
+
+Por exemplo, para $t_H=1{,}5\,\mathrm{ms}$ e $T=20\,\mathrm{ms}$, obtemos $D=7{,}5\%$. Mantendo o período e aumentando $t_H$, o comando angular muda. Isso diferencia o controle do SG90 do uso habitual de `analogWrite()` para variar o brilho de um LED: no LED, interessa principalmente a fração do tempo ligada; **no servo, interessa a duração do pulso de comando**. A biblioteca `Servo` gera esses pulsos adequadamente no pino D9, sem necessidade de programar manualmente cada transição.
+
+Um osciloscópio permite observar diretamente essa diferença: com a garra de referência no GND comum e a ponta em D9, ajuste inicialmente a base de tempo para cerca de $5\,\mathrm{ms/div}$ a fim de visualizar o período; depois aproxime a escala para medir a largura do pulso em cada ângulo.
+
+A posição angular solicitada $\theta_c$ não é uma medida independente da posição real $\theta_r$. Nosso painel apresenta o **comando**, não uma leitura direta do eixo.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico ou Uno R3, cabo USB de dados;
+- microservomotor SG90, protoboard e jumpers;
+- fonte regulada de 5 V para o servo (recomendável capacidade de pelo menos 1 A);
+- computador com Arduino IDE e navegador compatível com Web Serial.
+
+## Ligações elétricas
+
+| SG90 | Destino | Função |
+|:--|:--|:--|
+| Laranja/amarelo | `D9` do Nano | Sinal de controle |
+| Vermelho | `+5 V` da fonte externa | Alimentação do servo |
+| Marrom | `GND` da fonte e `GND` do Nano | Referência comum |
+
+**Importante:** com o Nano alimentado pela USB, não conecte o positivo da fonte externa ao pino `5V` do Nano. Desligue a alimentação antes de modificar as conexões. Evite forçar manualmente o eixo contra seus limites mecânicos.
+
+::: {.callout-warning title="Alimentação do SG90: testes simples e montagens mais complexas"}
+
+Em um teste breve **sem carga mecânica**, um único SG90 pode funcionar com o fio vermelho ligado ao pino `5V` do Nano e o marrom ao `GND`, quando o Nano recebe energia da USB. Foi essa a ligação usada no ensaio inicial do JSServo. **Não é garantia de funcionamento seguro ou estável**, pois a corrente de partida e os picos durante movimentos ou travamentos podem provocar queda de tensão, reinicialização do Arduino e interrupção da comunicação serial.
+
+Em sistemas com carga, movimentos frequentes, vários servos ou outros módulos, prefira **fonte externa regulada de 5 V**, dimensionada para os picos de corrente (para um SG90, uma fonte capaz de fornecer pelo menos 1 A oferece margem útil). Ligue o vermelho do servo ao `+5 V` dessa fonte, o marrom ao `GND` da fonte, o laranja ao `D9` do Nano e **una o GND da fonte ao GND do Nano**. Se o Nano continuar alimentado por USB, não una os positivos das duas fontes.
+
+Quatro pilhas AA alcalinas em série fornecem aproximadamente 6 V nominais, mas a tensão **sob carga** depende das pilhas, dos contatos e do consumo; uma queda acentuada ao conectar o servo indica problema a investigar. Não utilize uma bateria retangular de 9 V diretamente no SG90.
+
+:::
+
+
+
+![Esquema do JSServo com Arduino Nano, SG90, alimentação externa e tabela de ligações.](../figuras/jsservo/circuit/jsservo_circ.png){#fig-jsservo-circ width="95%"}
+
+## Sketch
+
+O sketch usa a biblioteca `Servo` incluída no ecossistema Arduino. Recebe `S,angulo` (0–180) em 115200 baud e devolve `ms,angulo_deg` após aceitar cada comando.
+
+```{.cpp filename="jsservo.ino"}
+#include <Servo.h>
+Servo motor;
+const byte PIN_SERVO = 9;
+int angulo = 90;
+void setup() {
+  Serial.begin(115200);
+  motor.attach(PIN_SERVO);
+  motor.write(angulo);
+  Serial.println("ms,angulo_deg");
+  Serial.print(millis()); Serial.print(','); Serial.println(angulo);
+}
+void loop() {
+  if (Serial.available()) {
+    String linha = Serial.readStringUntil('\n');
+    linha.trim();
+    if (linha.length() == 0) return;
+    if (linha.startsWith("S,")) linha.remove(0, 2);
+    for (unsigned int i=0; i<linha.length(); i++) {
+      if (!isDigit(linha[i])) return;
+    }
+    int novo = linha.toInt();
+    if (novo < 0 || novo > 180) return;
+    angulo = novo;
+    motor.write(angulo);
+    Serial.print(millis()); Serial.print(','); Serial.println(angulo);
+  }
+}
+```
+
+**Observação:** o Arduino confirma o ângulo solicitado à biblioteca, não mede a posição física do eixo.
+:::
+
+::: {.callout-warning}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento
+
+1. Monte as ligações da @fig-jsservo-circ, com fonte desligada e terras comuns.
+2. Carregue `jsservo.ino`. Se desejar, teste no Monitor Serial a 115200 baud enviando `S,90` e `S,45` com terminação de nova linha.
+3. Feche o Monitor Serial para liberar a porta.
+4. Abra o [JSPlotly padrão](../apps/JSPlotly2q_padrao.html), cole ou carregue o script [JSServo](../apps/JSServo.js) no Ace e clique em **Adicionar**.
+5. Conecte a porta serial e selecione 0°, 45°, 90°, 135° e 180°. Observe o movimento do braço e o gráfico da posição comandada.
+6. Mova o slider gradualmente e compare movimentos pequenos e grandes.
+7. Volte a 90° e desligue a alimentação antes de alterar o circuito.
+
+## Interpretação
+
+O gráfico $\theta_c(t)$ registra posições comandadas. A trajetória do braço pode apresentar atraso, velocidade limitada e desvios devido a carga, folga mecânica e alimentação. O gráfico não revela esses efeitos sem sensor externo de posição.
+:::
+
+::: {.callout-tip}
+# SUGESTÃO ![](../figuras/icons/fruto_bg.png){width=7%}
+
+1. Estime o tempo de movimento entre 0° e 90° usando vídeo em câmera lenta e compare com o gráfico de comandos.
+2. Prenda um ponteiro leve ao braço e utilize um transferidor para estimar o erro de posicionamento.
+3. Investigue como a estabilidade da alimentação afeta o servo. Não bloqueie o eixo nem exceda a carga recomendada.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO... ![](../figuras/icons/semente_bg.png){width=7%}
+
+## Malha fechada e resolução
+
+O SG90 possui realimentação interna, geralmente por potenciômetro, mas essa leitura não é disponibilizada pelo fio de sinal. Para medir a posição efetiva, seria necessário instrumentação externa ou modificação do servo. O comando `Servo.write()` representa uma posição nominal, e a precisão real depende da mecânica, da eletrônica e da carga.
+
+## Osciloscópio e multímetro
+
+Com a referência conectada ao GND comum, observe em `D9` pulsos de período próximo de 20 ms. Compare a largura dos pulsos nas posições 0°, 90° e 180°. Um multímetro pode verificar a alimentação de 5 V, mas não caracteriza adequadamente a duração dos pulsos. Em osciloscópio de bancada aterrado, identifique a referência de terra antes de conectar a garra.
+:::

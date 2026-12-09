@@ -1,0 +1,150 @@
+// JSLume v02 — painel sob o ecrã Plotly, sem ocupar o editor Ace.
+// Cole no Ace e clique Add. Biblioteca Plotly já disponível no JSPlotly.
+(() => {
+  'use strict';
+  const ID = 'jslume-panel';
+  document.getElementById(ID)?.remove();
+
+  const panel = document.createElement('section');
+  panel.id = ID;
+  panel.style.cssText = `
+    display:block;position:relative;float:none;clear:both;
+    box-sizing:border-box;width:100%;max-width:100%;min-width:0;
+    margin:12px 0;padding:12px;border:1px solid #9baab8;
+    border-radius:12px;background:linear-gradient(145deg,#edf2f6,#cbd5df);
+    color:#183048;font:13px Arial,sans-serif;overflow:hidden;
+    box-shadow:0 3px 10px #0002;
+  `;
+  panel.innerHTML = `
+    <div style="font-size:18px;font-weight:700">✦ JSLume <small style="font-size:12px">BH1750 • lux</small></div>
+    <div style="font-size:12px;margin:4px 0 10px">Web Serial 115200 baud • iluminância e variação de base</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+      <button id="jl-connect">Conectar</button>
+      <button id="jl-zero">Definir base</button>
+      <button id="jl-clear">Limpar</button>
+      <button id="jl-csv">CSV</button>
+      <label style="white-space:nowrap"><input id="jl-delta" type="checkbox" checked> Δlux</label>
+    </div>
+    <div id="jl-status" style="font-size:12px;margin-top:8px">● Desconectado</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0">
+      <div style="min-width:0;background:#f7fbff;padding:8px 5px;border-radius:7px;text-align:center">Lux<br><strong id="jl-lux" style="font-size:18px">—</strong></div>
+      <div style="min-width:0;background:#f7fbff;padding:8px 5px;border-radius:7px;text-align:center">Δlux<br><strong id="jl-diff" style="font-size:18px">—</strong></div>
+      <div style="min-width:0;background:#f7fbff;padding:8px 5px;border-radius:7px;text-align:center">Pico Δlux<br><strong id="jl-peak" style="font-size:18px">—</strong></div>
+    </div>
+    <div id="jl-plot" style="width:100%;max-width:100%;height:245px;min-width:0"></div>
+    <div style="font-size:11px;line-height:1.35;margin-top:5px">Lux não representa potência total emitida. Sem sinal ≠ sem emissão.</div>`;
+
+  // Encontra a coluna do gráfico, em vez de inserir o painel ao lado do Ace.
+  const ace = document.querySelector('.ace_editor');
+  const graph = [...document.querySelectorAll('.js-plotly-plot')]
+    .find(el => !el.closest('#' + ID) && el.offsetWidth > 0);
+  let target = null;
+  if (graph && ace) {
+    const parents = new Set();
+    for (let p = graph; p; p = p.parentElement) parents.add(p);
+    let common = ace;
+    while (common && !parents.has(common)) common = common.parentElement;
+    if (common) {
+      let branch = graph;
+      while (branch.parentElement && branch.parentElement !== common) branch = branch.parentElement;
+      // branch é a coluna esquerda do layout do JSPlotly.
+      if (branch !== common && !branch.contains(ace)) target = branch;
+    }
+  }
+  if (!target && graph) {
+    const candidates = [graph.parentElement, graph.parentElement?.parentElement];
+    target = candidates.find(el => el && !el.contains(ace)) || graph.parentElement;
+  }
+  if (!target) {
+    // Última alternativa: antes do editor, nunca dentro dele.
+    target = document.querySelector('#plotly-output, #output, #resultado, #result, #ecran, #screen');
+    if (target?.contains(ace)) target = null;
+  }
+  if (target) {
+    target.appendChild(panel);
+  } else {
+    (ace?.parentElement || document.body).insertAdjacentElement('beforebegin', panel);
+  }
+
+  const $ = s => panel.querySelector(s);
+  const samples = [];
+  let baseline = 0, peak = 0, port = null, reader = null, active = false, buffer = '';
+  const draw = () => {
+    if (typeof Plotly === 'undefined') {
+      $('#jl-status').textContent = 'Plotly indisponível';
+      return;
+    }
+    const delta = $('#jl-delta').checked;
+    Plotly.react($('#jl-plot'), [{
+      x: samples.map(s => s.t),
+      y: samples.map(s => delta ? s.lux - baseline : s.lux),
+      type:'scatter',mode:'lines',line:{color:'#0878b9',width:2},
+      name:delta ? 'Δlux':'lux'
+    }], {
+      autosize:true, margin:{l:58,r:10,t:10,b:47},
+      paper_bgcolor:'#e7edf3',plot_bgcolor:'#fafcff',
+      xaxis:{title:'Tempo (s)'},
+      yaxis:{title:delta?'Δ iluminância (lux)':'Iluminância (lux)'},
+      showlegend:false
+    }, {responsive:true,displaylogo:false});
+  };
+  const ingest = line => {
+    const m=line.trim().match(/^(\d+),(-?\d+(?:\.\d+)?)$/);
+    if (!m) return;
+    const t=Number(m[1])/1000, lux=Number(m[2]);
+    if (!Number.isFinite(lux)) return;
+    samples.push({t,lux});
+    if (samples.length > 2500) samples.shift();
+    peak=Math.max(peak,lux-baseline);
+    $('#jl-lux').textContent=lux.toFixed(3);
+    $('#jl-diff').textContent=(lux-baseline).toFixed(3);
+    $('#jl-peak').textContent=peak.toFixed(3);
+    if (samples.length%2===0) draw();
+  };
+  $('#jl-connect').onclick=async()=>{
+    if (active) { active=false; try { await reader?.cancel(); } catch {} return; }
+    if (!navigator.serial) { alert('Web Serial requer Chrome/Edge em HTTPS ou localhost.'); return; }
+    try {
+      port=await navigator.serial.requestPort();
+      await port.open({baudRate:115200});
+      active=true;
+      $('#jl-status').textContent='● Conectado';
+      $('#jl-connect').textContent='Desconectar';
+      const decoder=new TextDecoder();
+      reader=port.readable.getReader();
+      while (active) {
+        const {value,done}=await reader.read();
+        if (done) break;
+        buffer+=decoder.decode(value,{stream:true});
+        const lines=buffer.split(/\r?\n/);
+        buffer=lines.pop();
+        lines.forEach(ingest);
+      }
+    } catch(e) { $('#jl-status').textContent='Erro: '+e.message; }
+    finally {
+      active=false;
+      try { reader?.releaseLock(); } catch {}
+      try { await port?.close(); } catch {}
+      $('#jl-connect').textContent='Conectar';
+      $('#jl-status').textContent='● Desconectado';
+    }
+  };
+  $('#jl-zero').onclick=()=>{
+    if (!samples.length) return;
+    const last=samples.slice(-Math.min(20,samples.length));
+    baseline=last.reduce((a,s)=>a+s.lux,0)/last.length;
+    peak=0; draw();
+  };
+  $('#jl-clear').onclick=()=>{
+    samples.length=0; peak=0; draw();
+    $('#jl-lux').textContent=$('#jl-diff').textContent=$('#jl-peak').textContent='—';
+  };
+  $('#jl-delta').onchange=draw;
+  $('#jl-csv').onclick=()=>{
+    const csv='tempo_s,lux,delta_lux\n'+samples.map(s=>`${s.t},${s.lux},${s.lux-baseline}`).join('\n');
+    const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    const a=document.createElement('a');a.href=url;a.download='JSLume.csv';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),2000);
+  };
+  draw();
+})();

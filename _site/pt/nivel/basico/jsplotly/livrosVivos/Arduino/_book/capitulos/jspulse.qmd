@@ -1,0 +1,284 @@
+---
+title: "JSPulse: frequência cardíaca com MAX30102"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+**JSPulse** é um protótipo de JSPlotly interfaceado a Arduino e sensor óptico MAX30102.O objeto de aprendizagem permite observar pequenas oscilações da luz refletida pelo dedo, associadas à circulação pulsátil do sangue.
+
+**Depois de explorar, você consegue:** 
+
+- distinguir pulso periférico de atividade elétrica cardíaca; 
+- explicar a fotopletismografia - método que mede variações no volume de sangue nos tecidos e na microcirculação por um sensor óptico; 
+- identificar picos e estimar batimentos cardíacos por minuto (BPM); 
+- avaliar artefatos, ruído e limites da medição óptica.
+::: 
+
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+
+A contração cardíaca produz uma onda de pressão que percorre as artérias. Essa variação periódica do volume sanguíneo modifica a absorção e o espalhamento da luz. Quando se coloca um dedo sobre um sensor óptico capaz de medir essas variações por meio de emissores vermelho/infravermelho e um fotodetector, como o módulo *MAX30102*, torna-se possível medir a frequência cardíaca (BPM ou batimentos por minuto) pela leitura da luz refletida. Nesse caso, o sinal medido reflete a técnica de *fotopletismografia* (PPG).
+
+## Componentes contínua e pulsátil
+
+O sinal óptico pode ser interpretado, de maneira simplificada, como a soma de uma componente de base e uma componente pulsátil:
+
+$$
+PPG(t)=DC(t)+AC(t)+\varepsilon(t), 
+$${#eq-PPG}
+
+em que $DC$ é o nível de base associado à geometria, tecidos e iluminação; $AC$ é a oscilação relacionada ao pulso; e $\varepsilon$ reúne ruído e artefatos de movimento. O sinal bruto do sensor MAX30102 é uma contagem digital, não uma unidade direta de pressão, oxigenação ou volume sanguíneo.
+
+## Frequência cardíaca a partir dos intervalos
+
+Se os picos consecutivos ocorrem em $t_i$ e $t_{i+1}$, o intervalo entre pulsos é $\Delta t=t_{i+1}-t_i$. Assim:
+
+$$
+FC_i=\frac{60}{\Delta t\,(\mathrm{s})}=\frac{60000}{\Delta t\,(\mathrm{ms})}\quad\mathrm{BPM}.
+$${#eq-FC_i}
+
+*Exemplo:* para $\Delta t=800\,\mathrm{ms}$, $FC=75\,\mathrm{BPM}$. Em vários pulsos, pode-se usar $FC=60000/\overline{\Delta t}$, desde que os intervalos tenham sido corretamente identificados. Uma estimativa de frequência do pulso não é necessariamente idêntica à frequência elétrica do coração em todas as condições.
+
+## Amostragem e artefatos
+
+No Arduino, a aquisição do sinal foi configurada para aproximadamente $f_s=50\,\mathrm{Hz}$, com intervalo nominal de $20\,\mathrm{ms}$ entre leituras exibidas (`INTERVALO_MS = 20`). A taxa real depende do processamento, comunicação serial e disponibilidade das amostras no FIFO (*First-In, First-Out* para gestão de amostras, ou *Primeiro que Entra, Primeiro que Sai*). Movimentos, pressão excessiva do dedo, luz ambiente e contato irregular podem criar picos falsos ou eliminar pulsos verdadeiros. 
+
+*Nota:* o MAX30102 também possui recursos para oximetria, mas *não é possível inferir *SpO₂* confiável apenas com uma razão simples entre as contagens brutas. Isso exige processamento e calibração adequados, o que não é o escopo desse capítulo, cuja finalidade é didática e não clínica.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino clássico (ATmega328P), cabo USB de dados e protoboard;
+- módulo *breakout* MAX30102, fios jumper;
+- computador com Arduino IDE, biblioteca *SparkFun MAX3010x Pulse and Proximity Sensor Library*
+
+## Compatibilidade elétrica: atenção especial
+
+O chip MAX30102 não é um componente de alimentação direta em 5 V. Placas comerciais variam: algumas possuem reguladores e conversores de nível; outras expõem protocolo de comunicação serial I²C em 1,8 V ou 3,3 V. **Antes de ligar, confirme no esquema ou na documentação do seu módulo a tensão de VIN/VCC e a tensão dos pull-ups SDA/SCL.** O Nano clássico usa lógica de 5 V: se o módulo não possuir adaptação de nível apropriada, empregue um conversor bidirecional I²C. A saída 3V3 do Nano tem capacidade limitada; confirme o consumo do módulo. Não suponha que qualquer *breakout* MAX30102 (ou *breakout board*) tenha comunicação compatível só porque os pinos do Arduino se encaixam (compatibilidade física).
+
+## Ligações elétricas
+
+| MAX30102 (breakout compatível) | Arduino Nano | Função |
+|:--|:--|:--|
+| `VIN` / `VCC` | `3V3` *somente se permitido pelo módulo* | Alimentação |
+| `GND` | `GND` | Terra comum |
+| `SDA` | `A4` *via adaptação de nível se necessária* | Dados I²C |
+| `SCL` | `A5` *via adaptação de nível se necessária* | Relógio I²C |
+| `INT` | Não conectado | Interrupção opcional |
+
+![Esquema didático do JSPulse. Antes de reproduzir as ligações, verifique alimentação e níveis I²C do breakout específico.](../figuras/jspulse/circuit/jspulse_circuit.png){#fig-jspulse-circ width="95%"}
+
+## Sketch
+
+Instale a biblioteca *SparkFun MAX3010x Sensor Library* no Gerenciador de Bibliotecas da IDE. Embora o arquivo de cabeçalho se chame `MAX30105.h`, a biblioteca também suporta o MAX30102. O sketch transmite `ms,ir,red` a *115200 baud*. O campo `ms` é o tempo do microcontrolador, não um *timestamp* de precisão de cada conversão do ADC (horário de registro do evento).
+
+```{.cpp filename="jspulse.ino"}
+#include <Wire.h>
+#include "MAX30105.h"
+MAX30105 sensor;
+const uint32_t INTERVALO_MS = 20;
+uint32_t ultimo = 0;
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  if (!sensor.begin(Wire, I2C_SPEED_FAST)) {
+    Serial.println("ERRO: MAX30102 nao encontrado");
+    while (true) delay(1000);
+  }
+  sensor.setup(0x1F, 4, 2, 100, 411, 4096);
+  sensor.setPulseAmplitudeGreen(0);
+  Serial.println("ms,ir,red");
+}
+void loop() {
+  sensor.check();
+  if (millis() - ultimo >= INTERVALO_MS && sensor.available()) {
+    ultimo = millis();
+    uint32_t ir = sensor.getIR();
+    uint32_t red = sensor.getRed();
+    sensor.nextSample();
+    Serial.print(ultimo); Serial.print(',');
+    Serial.print(ir); Serial.print(','); Serial.println(red);
+  }
+}
+```
+
+
+O sensor é configurado com LED de baixa intensidade inicial (`0x1F`), média de 4 amostras, dois canais (vermelho e IR), taxa nominal de 100 amostras/s e resolução de pulso de 411 µs. A transmissão é limitada a aproximadamente 50 linhas/s. Como a taxa de aquisição e a taxa de envio não são idênticas, ajustes poderão ser necessários conforme o sinal e o módulo.
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento
+
+1. Identifique os pinos e confira a compatibilidade elétrica do módulo **antes de energizar**.
+2. Monte o circuito conforme @fig-jspulse-circ, observando as ressalvas de tensão e níveis lógicos.
+3. Carregue `jspulse.ino` e abra o Monitor Serial a 115200 baud. Confirme a chegada de linhas `ms,ir,red`.
+4. Feche o Monitor Serial. No JSPlotly, carregue o script [JSPulse](../apps/JSPulse.js).
+5. Conecte a porta via Web Serial e represente `IR × tempo` e `vermelho × tempo`.
+6. Repouse suavemente a polpa do dedo sobre o sensor durante 20 a 30 segundos, evitando movimentos e pressão excessiva.
+7. Observe a componente DC e os pulsos; estime os intervalos entre máximos ou mínimos consistentes (a polaridade depende da configuração óptica).
+8. Calcule BPM a partir de pelo menos cinco intervalos válidos. Compare com uma contagem manual do pulso por 30 s, multiplicada por dois.
+9. Repita após retirar e recolocar o dedo; discuta mudanças de amplitude, linha de base e qualidade do sinal.
+
+
+![Montagem do protótipo para JSPulse na protoboard.](../figuras/jspulse/fotos/jspulse.jpeg){#fig-jspulse width="60%"}  
+ 
+### Como o JSPulse opera: {.unnumbered}
+
+O painel *JSPulse* implementa o processamento automático do sinal fotopletismográfico (PPG), utilizando filtragem digital, remoção da componente contínua (DC) e detecção de máximos locais da componente pulsátil (AC). A partir dos intervalos temporais entre picos consecutivos, o programa estima a frequência cardíaca em batimentos por minuto (BPM).
+
+Além do gráfico PPG, o painel apresenta um mostrador numérico de BPM e um gráfico complementar com a evolução temporal da frequência cardíaca estimada. Os marcadores sobre o sinal infravermelho permitem identificar os eventos interpretados pelo algoritmo como pulsações.
+
+Resumindo, o script realiza quatro operações:
+
+1. Remoção da linha de base (DC): separa as oscilações pulsáteis do sinal óptico.
+2. Suavização: utiliza um filtro exponencial para reduzir flutuações rápidas.
+3. Detecção de picos: identifica máximos locais do sinal infravermelho (IR), respeitando um intervalo mínimo de 350 ms.
+4. Cálculo da frequência cardíaca: utiliza os intervalos entre picos sucessivos para estimar o BPM, com uma mediana dos últimos intervalos válidos.
+
+O procedimento constitui uma estimativa experimental para fins didáticos, não substituindo equipamentos médicos validados. Movimentos do dedo, alterações de contato com o sensor e variações na iluminação podem introduzir artefatos e comprometer a identificação dos pulsos.
+
+![JSPulse apresentando valor de frequência cardíaca sob a deposição suave do dedo indicador deste autor no sensor óptico integrado do MAX30102 ("janela óptica").](../figuras/jspulse/result/jspulse_res.png){#fig-jspulse_res}
+  
+## Interpretação 
+
+Um traçado pulsátil regular permite estimar a frequência do *pulso periférico*. A amplitude bruta, por si só, não mede pressão arterial, volume sistólico nem saturação de oxigênio. Se não houver pulsos reconhecíveis, não se deve apresentar um BPM como resultado válido. O processamento automático com detecção de picos poderá ser acrescentado ao painel JSPlotly após validar o sinal bruto.
+
+### Por que a leitura demora a estabilizar? {.unnumbered}
+
+Ao colocar o dedo sobre o MAX30102, a luz refletida e, consequentemente, as contagens do sensor podem mudar abruptamente. A geometria, a pressão de contato e pequenos movimentos também influenciam essa leitura. No JSPulse, os filtros digitais possuem *memória das amostras anteriores*, com a estimativa da linha de base (componente DC) adaptando-se ao novo nível óptico. Além disso, a estimativa de BPM depende de identificar sucessivos picos válidos. Assim, o tempo de estabilização observado não corresponde necessariamente ao tempo de resposta físico do sensor.
+
+### Por que surge um decaimento aproximadamente exponencial? {.unnumbered}
+
+O script usa uma *média exponencial recursiva* para estimar a componente DC do canal infravermelho:
+
+$$
+DC[n]=(1-\alpha)\,DC[n-1]+\alpha\,IR[n], \qquad \alpha=0{,}012.
+$${#eq-jspulse-dc-exponencial}
+
+O sinal mostrado no gráfico é calculado pela diferença entre uma versão suavizada do sinal óptico e essa linha de base:
+
+$$
+PPG_{AC}[n]=IR_{\mathrm{suavizado}}[n]-DC[n].
+$${#eq-jspulse-ac-exponencial}
+
+Quando o dedo provoca um aumento súbito das contagens, a suavização rápida acompanha a mudança antes da estimativa DC. A diferença entre elas apresenta inicialmente um *pico artificial* e depois diminui à medida que a linha de base alcança o novo patamar. Para uma entrada em degrau ideal, a parcela transitória do filtro DC é proporcional a $(1-\alpha)^n$, comportamento aproximadamente exponencial.
+
+Com intervalos efetivos de 20 ms entre as amostras, o valor de $\alpha$ usado no script corresponde a uma constante de tempo aproximada de:
+
+$$
+\tau=-\frac{\Delta t}{\ln(1-\alpha)}\approx 1{,}66\ \mathrm{s}.
+$${#eq-jspulse-tau}
+
+Essa é uma *estimativa teórica*, válida para amostragem regular; a duração observada depende também da taxa efetiva de leituras, do comportamento do dedo, da escala do gráfico e de possíveis movimentos. Como referência, após cerca de $5\tau$, uma resposta exponencial ideal já percorreu mais de 99% de sua adaptação.
+
+Resumindo, uma elevação muito grande seguida por decaimento lento não deve ser interpretada como um único pulso cardíaco. Trata-se, principalmente, de uma resposta transitória à mudança de condição óptica, acentuada pelo processamento digital. O sinal fisiológico de interesse são as oscilações periódicas de menor amplitude observadas durante contato estável. 
+
+Isso pode ser testado comparando-se os traçados ao colocar o dedo rapidamente e ao apoiá-lo gradualmente. Observe como o transiente inicial muda, mesmo sem uma alteração correspondente da frequência cardíaca.
+
+:::
+
+::: {.callout-tip} 
+# SUGESTÃO
+
+1. *Intervalos:* marque seis picos consecutivos, calcule cinco intervalos e estime a média e o desvio-padrão de $\Delta t$.
+2. *Movimento:* compare traçados com o dedo imóvel e com movimento leve. Quantos picos falsos aparecem?
+3. *Pressão:* varie suavemente a pressão de contato e descreva o efeito sobre as componentes DC e AC.
+4. **Processamento:*mpare o sinal bruto com um filtro de média móvel e discuta atraso e suavização.
+5. *Comparação:* registre o pulso manual e o PPG; analise a concordância e possíveis fontes de erro.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## Filtragem e detecção de picos
+
+O *condicionamento de sinais* é uma etapa importante na aquisição de dados experimentais, permitindo reduzir ruídos e melhorar sua interpretação. Entre as técnicas utilizadas destaca-se a **média móvel**, que suaviza as oscilações indesejadas por meio da média de um conjunto de leituras consecutivas, facilitando a identificação das características do sinal de interesse.
+
+Uma média móvel de $N$ amostras pode ser calculada por:
+
+$$
+\overline{x}[n]=\frac{1}{N}\sum_{k=0}^{N-1}x[n-k].
+$${#eq-medmov} 
+
+Na equação, *x[n]* representa a leitura atual e N o número de amostras consideradas e $\overline{x}[n]$ é o sinal suavizado. O índice *k* representa o deslocamento temporal das amostras, variando de zero (leitura atual) até *(N-1)* (leitura mais antiga considerada). 
+
+Ela reduz flutuações rápidas, mas também suaviza e atrasa os picos. Para estimar BPM automaticamente, é necessário remover a linha de base, reconhecer extremos com proeminência suficiente, rejeitar intervalos fisiologicamente implausíveis e declarar ausência de sinal quando necessário. A estimativa automática deverá ser validada frente a intervalos medidos manualmente.
+
+:::
+
+::: {.callout-important title="Usando um multímetro"}
+
+## Monitoramento da alimentação elétrica e do sinal PPG com multímetro e JSPlotly
+
+O funcionamento do sensor MAX30102 depende de uma alimentação elétrica adequada para os LEDs, o fotodetector e os circuitos internos de processamento. Embora a intensidade da luz refletida pelo dedo varie com a pulsação sanguínea, essas oscilações não correspondem necessariamente a mudanças na tensão de alimentação do módulo.
+
+Neste experimento, o multímetro será utilizado para verificar a estabilidade da alimentação elétrica, enquanto o JSPlotly registrará simultaneamente o sinal fotopletismográfico (PPG), permitindo comparar duas grandezas distintas do mesmo sistema.
+
+#### Conexões: {.unnumbered}
+
+1. Desconecte o Arduino Nano da USB antes de posicionar as pontas de prova.
+2. Mantenha as conexões originais entre o MAX30102 e o Arduino Nano.
+3. Configure o multímetro para medir tensão contínua (V⎓), utilizando os terminais *V/Ω* e *COM*. 
+4. Conecte a ponta preta ao GND do módulo MAX30102 e a ponta vermelha ao terminal de alimentação VIN/VCC. Para facilitar, utilize um jumper curvadinho para apoiar cada ponta.
+5. Confira as conexões e reconecte o Arduino à porta USB.
+
+*Importante:*
+
+- O multímetro deve ser conectado *em paralelo com a alimentação* sem interromper os fios que alimentam o sensor.
+- Utilize exclusivamente a escala de tensão contínua, nunca a de corrente ou resistência.
+- Não provoque contato entre as pontas de prova ou entre terminais adjacentes do módulo.
+- A tensão medida deve ser comparada com a especificação elétrica da placa MAX30102 utilizada. O valor nominal depende da versão do módulo.
+
+#### Procedimento: {.unnumbered}
+
+1. Com o dedo afastado do sensor, registre a tensão de alimentação indicada pelo multímetro e observe os valores ópticos apresentados pelo JSPlotly.
+2. Posicione suavemente a polpa do dedo sobre o fotodetector, mantendo-a imóvel durante aproximadamente 20 segundos.
+3. Observe o sinal PPG, os picos detectados e a frequência cardíaca estimada em BPM. Simultaneamente, acompanhe a tensão indicada pelo multímetro.
+4. Retire o dedo e observe as alterações nas leituras ópticas. Compare novamente com a tensão de alimentação.
+5. Repita o procedimento, verificando a estabilidade elétrica e a reprodutibilidade do sinal PPG. 
+
+#### Resultados e interpretação {.unnumbered}
+
+Espera-se que o multímetro indique uma tensão aproximadamente constante e compatível com a alimentação nominal do módulo, independentemente da presença do dedo. Pequenas flutuações podem ocorrer devido ao consumo elétrico e às características da fonte.
+
+Em contrapartida, o JSPlotly deverá registrar alterações nas contagens ópticas quando o dedo for colocado ou retirado do sensor. Com posicionamento adequado e sinal suficiente, também poderão ser observadas oscilações periódicas associadas à pulsação sanguínea. A @fig-jspulse_multim apresenta alguns resultados desse experimento.
+
+
+::: {#fig-jspulse_multim layout-ncol=2}
+
+![](../figuras/jspulse/fotos/multi1.jpeg){height=220px}
+
+![](../figuras/jspulse/fotos/multi2.jpeg){height=220px}
+
+![](../figuras/jspulse/result/res_mult1.png){width=100%}
+
+![](../figuras/jspulse/result/res_mult2.png){width=100%} 
+
+Comparação dos registros gráficos do JSPulse antes e após a colocação do dedo sobre o sensor óptico e leitura de potencial elétrico por multímetro de bolso (ANENG-101).
+
+::: 
+ 
+O gráfico de aproximadamente 30 segundos mostra oscilações regulares, com amplitudes da ordem de centenas de unidades relativas, como esperado para um sinal PPG *pulsátil*. Por outro lado, o segundo traçado já apresenta um  transiente de posicionamento, com elevação abrupta perto de 75 segundos, seguida por um decaimento prolongado. Isso sugere uma alteração importante na condição óptica de leitura, provavelmente causada pelo contato ou reposicionamento do dedo.
+
+Quando esses achados são contrastados com os valores obtidos pelo multímetro, a comparação demonstra que o sinal fisiológico não é obtido pela medição direta da tensão de alimentação, mas sim pela detecção de variações luminosas, convertidas internamente em valores digitais pelo MAX30102 e transmitidas ao Arduino por comunicação I²C. Enquanto isso, o JSPulse apresenta graficamente o sinal do PPG e a estimativa de BPM.
+
+O experimento evidencia, portanto, a diferença entre *alimentação elétrica, aquisição de sinais e processamento digital*, três funções essenciais dos instrumentos científicos modernos.
+
+::: 
+
+::: {.callout-warning title="Reflexão fisiológica e limites e segurança"}
+
+O intervalo entre dois picos PPG representa o período do pulso detectado na periferia. A propagação da onda desde o coração introduz atraso em relação ao ECG; por isso, *PPG e ECG não são medidas equivalentes*. Variações de perfusão, temperatura, movimento e posicionamento alteram a qualidade do traçado.
+
+Este protótipo é exclusivamente educacional: não deve ser usado para diagnóstico, monitoramento de emergência ou decisões terapêuticas. Não use leituras de BPM ou SpO₂ para avaliar situações clínicas. Evite cabos expostos, alimentação inadequada e contato de circuitos energizados com líquidos.
+
+:::
+  

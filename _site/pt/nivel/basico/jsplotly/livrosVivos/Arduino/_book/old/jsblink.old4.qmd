@@ -1,0 +1,177 @@
+---
+title: "JSBlink: aquisição de dados com LED built-in"
+---
+
+
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O LED (*light-emitting diode*) é um diodo emissor de luz. A depender de suas conexões elétricas, pode ligar, desligar, ou piscar continuamente. Isso é facilmente percebido pelo olho humano, que ajuda a perceber a mudança, embora não registre a série temporal que permita examinar seu comportamento.
+
+Este experimento busca avaliar essa série temporal por conexão a um LED já integrado à placa Arduino, para simplificar conexões. Assim, não exige LED externo, resistor adicional, fios ou montagem de circuito em protoboard: basta conectar o Arduino ao computador por um cabo USB de dados.
+
+Esse LED *built-in* é usualmente identificado por *L* e associado ao pino digital 13. Assim, o Arduino *controla* o LED e *informa* seu estado lógico pela comunicação serial. O JSPlotly será utilizado para visualizar e analisar os estados informados.
+O LED integrado possui o circuito necessário para sua operação na própria placa. O comando `LED_BUILTIN` identifica o pino correspondente sem que precisemos escrever diretamente o número `13` no código. Nesta atividade, os estados `HIGH` e `LOW` permitem observar a alternância visual, enquanto `Serial.println()` transmite os valores `1` e `0` ao computador.
+
+**Depois de explorar, você consegue:** 
+
+```bash
+- diferenciar controle de medição;
+- utilizar o LED integrado do Arduino sem necessidade de se montar um circuito externo;
+- interpretar estados digitais;
+- estimar período, frequência e ciclo de trabalho; 
+- discutir limites da amostragem.
+```
+:::
+
+<!-- ::: {.callout-tip}
+## MEXA ANTES DE ENTENDER ![](../figuras/icons/galho_bg.png){width=7%}
+
+**Primeira investigação:** observe um LED que alterna entre ligado e desligado. Considere dois ajustes: 500 ms ligado/500 ms desligado e 250 ms ligado/250 ms desligado.
+
+- Qual deve parecer mais rápido?
+- Como você representaria esses estados em um gráfico de tempo?
+- Quantas transições espera encontrar em dez segundos?
+
+**Painel JSPlotly:** depois de observar o LED, investigue os estados enviados pela porta serial e compare os registros numéricos e gráficos.
+
+**Agite antes de usar:** faça uma previsão antes de examinar os dados.
+::: -->
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Estados digitais e periodicidade
+
+Uma saída digital pode assumir estados lógicos `HIGH` e `LOW`. No Ardunino R3, R4 ou Nano clássico ou R4, `HIGH` corresponde nominalmente a um nível lógico alto de 5 V, sujeito às condições de operação. O estado comandado não é, por si só, uma medida da tensão nem da luz produzida.
+
+A frequência de um sinal periódico é o inverso do período:
+
+$$
+f=\frac{1}{T}.
+$$
+
+O *ciclo de trabalho* ($D$) é a porcentagem do período correspondente ao nível alto:
+
+$$
+D=\frac{t_{\mathrm{alto}}}{T}\times100\%.
+$$
+
+No sketch deste capítulo, o LED permanece 1000 ms ligado e 1000 ms desligado: $T=2\,\mathrm{s}$, $f=0{,}5\,\mathrm{Hz}$ e $D=50\%$.
+
+Assim, percebe-se que a série transmitida representa o *estado lógico comandado* ao LED, e não a medição desse estado. Ou seja: *controle não é medição*. Para medir sua intensidade luminosa, por exemplo, pode-se utilizar um fotossensor, assunto do capítulo seguinte.
+::: 
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%} 
+
+## Materiais 
+
+- Arduino (neste material será utilizado o Arduino Nano R3, embora outras placas microcontroladoras com LED integrado possam ser empregadas);
+- cabo USB de dados compatível com a placa;
+- computador com Arduino IDE instalada (desktop ou notebook);
+- navegador compatível com Web Serial para utilizar o JSPlotly (por exemplo, Chrome, Firefox, Edge).
+
+*OBS:*
+1. Não é necessário LED externo, resistor adicional nem protoboard. Na @fig-blink, a protoboard serve apenas de suporte físico à placa, sem compor o circuito do experimento.
+
+
+## Preparação
+
+1. Conecte o Arduino ao computador usando um cabo USB capaz de transmitir dados.
+2. Abra a Arduino IDE e selecione a placa adequada (ex: Arduino Nano) e a porta serial correspondente. Se necessário, confira o processador/*bootloader* utilizado pela sua versão de placa.
+3. Localize o LED integrado marcado com *L*. Ele será acionado pelo programa, sem qualquer conexão elétrica externa.
+4. Carregue o sketch abaixo para a placa.
+
+**Atenção:** caso a placa não seja reconhecida, confira o cabo USB, a porta selecionada e o driver USB-serial da placa. Não é preciso conectar componentes aos pinos para realizar esta experiência.
+
+## Sketch
+
+Partimos do exemplo *Blink* disponível na Arduino IDE (*File → Examples → 01.Basics → Blink*), acrescido de duas instruções `Serial.println()` para comunicar o estado comandado. No sketch abaixo, o LED permanece 1000 ms aceso e 1000 ms apagado. Os números `1` e `0` são enviados pela serial a *9600 baud*. 
+
+```{.cpp filename="jsblink.ino"}
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  Serial.println(1);
+  delay(1000);
+
+  digitalWrite(LED_BUILTIN, LOW);
+  Serial.println(0);
+  delay(1000);
+}
+```
+
+Com o sketch carregado, observe o LED *L* piscando na própria placa. A @fig-blink mostra um Arduino Nano R3 colocado sobre uma protoboard, mas apenas para apoio, sem conexões externas. 
+
+![Arduino Nano R3 conectado por USB, com LED integrado acionado pelo sketch Blink adaptado para transmissão serial. A protoboard é usada somente como suporte, sem ligações elétricas adicionais.](../figuras/blink.png){#fig-blink width="50%"}     
+ 
+:::
+
+::: {.callout-warning}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento 
+
+1. Conecte o Nano por USB e grave `jsblink.ino` na placa (sem circuito externo).
+2. Observe o LED e confira a alternância de estados.
+3. Abra o *Serial Monitor*, configure a comunicação para *9600 baud* e observe a sequência de `1` e `0`, como na @fig-blink_monitor. *Baud* indica a taxa de símbolos por segundo na comunicação, não a frequência com que o LED alterna.
+
+![Tela da IDE de Arduino para o *sketch* Blink convencional apresentando resultados de saída com o Serial Monitor](../figuras/blink_monitor.jpg){#fig-blink_monitor}
+
+## JSPlotly
+
+Agora experimente o interfaceamento da placa com JSPlotly por aquisição com *JSBlink*, que recebe via USB/serial os estados digitais transmitidos por aquela. Não é necessário alterar ou acrescentar componentes ao circuito. Para isso:
+
+1. Feche a janela de *Serial Monitor* da IDE do Arduino (e até mesmo a própria IDE, se desejar).
+2. Abra um [JSPlotly padrão](../apps/JSPlotly2q_padrao.html) e substitua o *script* padrão do editor pelo [JSBlink](../apps/JSBlink.js).
+3. Rode o app em *add* e conecte o JSBlink à porta serial que aparece (@fig-blink_porta).
+
+*OBS:* *Compatibilidade:* Web Serial exige navegador compatível e contexto seguro, como HTTPS ou `localhost` (sujeito às permissões da plataforma).
+
+![Conexão do JSBlink com porta serial.](../figuras/blink_porta.jpg){#fig-blink_porta}
+
+1. Pronto !! O JSBlink começa a apresentar os dados adquiridos pela interface serial com o Arduino e o dispositivo (notebook, desktop), como representado na @fig-JSBlink
+
+![JSBlink em ação !](../figuras/JSBlink.jpg){#fig-JSBlink} 
+
+
+A própria Arduino IDE também permite observar a sequência como um gráfico por meio do *Serial Plotter* (@fig-blink_plotter).
+
+![Tela da IDE Arduino apresentando os dados pelo *Serial Plotter*.](../figuras/blink_plotter.jpg){#fig-blink_plotter}  
+
+A IDE de Arduino só permite a visualização alternativa entre o *Serial Monitor* e o *Serial Plotter*. Com o JSPlotly, podemos reunir indicador numérico e gráfico temporal na mesma interface. Para isso:
+
+1. Recarregue a página do JSBlink. A página deverá levar ao JSPlotly com o script padrão de parábola.
+2. Carregue agora o script [JSBlink2](../apps/JSBlink2.js).
+3. Conecte a porta serial como antes e observe agora o estado (dados) e gráfico sendo apresentados simultaneamente pelo script (@fig-JSBlink2). 
+
+![Dados e gráfico em tempo real na aquisição do sketch Blink com JSBlink2.](../figuras/JSBlink2.jpg){#fig-JSBlink2}  
+
+  
+## Interpretação
+
+Para os valores do sketch deste capítulo, o tempo nominal ligado é de 1,0 s e o desligado também é de 1,0 s. Assim, o período nominal é de *2,0 s*, a frequência é de *0,5 Hz* e o ciclo de trabalho é de *50%*. Compare essas previsões com os registros exibidos no gráfico.
+
+*Importante:* o gráfico é construído a partir da chegada dos valores `0` e `1` ao navegador. Ele não mede diretamente a tensão no pino, a corrente no LED nem sua intensidade luminosa. Também pode apresentar pequenas diferenças temporais devido à comunicação serial e ao processamento dos dados.
+:::
+
+::: {.callout-tip}
+## SUGESTÃO ![](../figuras/icons/fruto_bg.png){width=7%}
+
+Para melhor aproveitamento dos conceitos abordados nesse capítulo, experimente alterar os códigos na IDE Arduino antes do carregamento do sketch, como segue:
+
+1. *Frequência:* altere ambos os `delay(1000)` para `delay(500)`. Antes de executar, preveja o período e a frequência e depois confira-os no gráfico.
+
+2. *Ciclo de trabalho:* experimente `delay(300)` para o estado ligado e `delay(1000)` para o desligado. Calcule o período, a frequência e o ciclo de trabalho nominais.
+
+3. *Reprodutibilidade:* observe três sequências de aproximadamente dez segundos e compare a regularidade temporal dos registros.
+
+4. *Programação:* produza um período nominal de 1 s com ciclo de trabalho de 25% (250 ms ligado e 750 ms desligado). O que muda visualmente no gráfico?
+:::
+ 

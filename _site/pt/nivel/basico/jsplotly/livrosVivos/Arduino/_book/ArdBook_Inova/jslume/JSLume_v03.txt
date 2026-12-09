@@ -1,0 +1,149 @@
+/* JSLume v03 — BH1750 + Arduino Nano + JSPlotly
+   Layout adaptado diretamente do JSPulse: painel SOMENTE em #grafico.
+   Sketch: Serial 115200, linhas ms,lux. Sensor de iluminancia, nao fotometro absoluto.
+*/
+(async function () {
+  'use strict';
+  if (window.encerrarJSLume) await window.encerrarJSLume();
+
+  const area = document.getElementById('grafico');
+  if (!area || typeof Plotly === 'undefined') {
+    console.error('JSLume: #grafico ou Plotly indisponivel.');
+    return;
+  }
+  try { Plotly.purge(area); } catch (_) {}
+  area.innerHTML = `
+  <div id="lumePainel" style="font-family:Arial,sans-serif;width:100%;box-sizing:border-box;padding:8px 10px;color:#27384a;overflow:hidden">
+    <h3 style="text-align:center;margin:3px 0 9px;font-size:18px;color:#3e5265">JSLume — Iluminância (BH1750)</h3>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin-bottom:10px">
+      <button id="lumeConectar">Conectar Arduino</button>
+      <button id="lumeBase">Definir base</button>
+      <button id="lumeLimpar">Limpar</button>
+      <button id="lumeCSV">CSV</button>
+      <label style="font-size:12px;white-space:nowrap"><input id="lumeDelta" type="checkbox" checked> Mostrar Δlux</label>
+      <span id="lumeStatus" style="font-size:12px;color:#a33">● Desconectado</span>
+    </div>
+    <div style="display:flex;justify-content:center;align-items:center;gap:22px;flex-wrap:wrap;padding:6px;background:#f4f7fa;border:1px solid #d8e0e8;border-radius:7px">
+      <div style="text-align:center;min-width:85px"><div style="font-size:11px;color:#647384">Iluminância</div><div id="lumeLux" style="font-weight:bold;font-size:27px;color:#2375a5;line-height:1.2">---</div><div style="font-size:11px;color:#647384">lux</div></div>
+      <div style="text-align:center;min-width:85px"><div style="font-size:11px;color:#647384">Variação da base</div><div id="lumeVariacao" style="font-weight:bold;font-size:22px;color:#34677e">---</div><div style="font-size:11px;color:#647384">Δlux</div></div>
+      <div style="text-align:center;min-width:85px"><div style="font-size:11px;color:#647384">Pico positivo</div><div id="lumePico" style="font-weight:bold;font-size:22px;color:#34677e">---</div><div style="font-size:11px;color:#647384">Δlux</div></div>
+    </div>
+    <div id="lumeGrafico" style="height:265px;width:100%;min-width:0"></div>
+    <div style="font-size:11px;color:#68798b;text-align:center;margin:1px 0 3px">Iluminância incidente (lux). Ausência de sinal não significa ausência de bioluminescência.</div>
+  </div>`;
+
+  const $ = id => document.getElementById(id);
+  const botao = $('lumeConectar'), status = $('lumeStatus'), grafico = $('lumeGrafico');
+  const luxEl = $('lumeLux'), variacaoEl = $('lumeVariacao'), picoEl = $('lumePico');
+  const deltaEl = $('lumeDelta');
+  let porta = null, leitor = null, conectado = false, iniciando = false, ativo = true;
+  let dados = [], inicioMs = null, ultimoMs = null, base = 0, pico = 0;
+  let graficoPronto = false, ultimoPlotMs = -Infinity;
+  const MAX_PONTOS = 1200;
+  const layout = () => ({
+    margin: { t: 12, r: 12, b: 44, l: 63 },
+    xaxis: { title: 'Tempo (s)', automargin: true },
+    yaxis: { title: deltaEl.checked ? 'Variação de iluminância (lux)' : 'Iluminância (lux)', automargin: true, zeroline: true },
+    showlegend: false, paper_bgcolor: '#ffffff', plot_bgcolor: '#ffffff',
+    uirevision: 'lume'
+  });
+  const tracado = () => [{
+    x: dados.map(d => d.t),
+    y: dados.map(d => deltaEl.checked ? d.lux - base : d.lux),
+    type: 'scatter', mode: 'lines',
+    line: { color: '#187bb2', width: 2 },
+    hovertemplate: '%{x:.2f} s<br>%{y:.3f} lux<extra></extra>'
+  }];
+  const pronto = Plotly.newPlot(grafico, tracado(), layout(), { responsive: true, displaylogo: false });
+  pronto.then(() => { graficoPronto = true; plotar(); }).catch(console.error);
+
+  function plotar() {
+    if (!ativo || !graficoPronto) return;
+    Plotly.react(grafico, tracado(), layout(), { responsive: true, displaylogo: false });
+  }
+  function atualizarMostradores() {
+    const lux = dados.length ? dados[dados.length - 1].lux : null;
+    luxEl.textContent = lux === null ? '---' : lux.toFixed(3);
+    variacaoEl.textContent = lux === null ? '---' : (lux - base).toFixed(3);
+    picoEl.textContent = dados.length ? pico.toFixed(3) : '---';
+  }
+  function statusConexao() {
+    botao.textContent = conectado ? 'Desconectar Arduino' : 'Conectar Arduino';
+    status.textContent = conectado ? '● Conectado' : '● Desconectado';
+    status.style.color = conectado ? '#198754' : '#a33';
+  }
+  function limpar() {
+    dados = []; inicioMs = null; ultimoMs = null; pico = 0; ultimoPlotMs = -Infinity;
+    atualizarMostradores(); plotar();
+  }
+  function adicionar(ms, lux) {
+    if (!ativo || !conectado || !Number.isFinite(ms) || !Number.isFinite(lux) || ms < 0 || lux < 0) return;
+    if (ultimoMs !== null && ms <= ultimoMs) {
+      if (ms < ultimoMs - 1000) limpar(); else return;
+    }
+    ultimoMs = ms;
+    if (inicioMs === null) inicioMs = ms;
+    dados.push({ t: (ms - inicioMs) / 1000, lux });
+    if (dados.length > MAX_PONTOS) dados.shift();
+    pico = Math.max(pico, lux - base);
+    atualizarMostradores();
+    if (ms - ultimoPlotMs >= 180) { ultimoPlotMs = ms; plotar(); }
+  }
+  async function desconectar() {
+    conectado = false;
+    statusConexao();
+    if (leitor) { try { await leitor.cancel(); } catch (_) {} }
+  }
+  async function conectar() {
+    if (!('serial' in navigator)) {
+      alert('Web Serial requer Chrome/Edge e HTTPS ou localhost.'); return;
+    }
+    if (iniciando || conectado) return;
+    iniciando = true;
+    try {
+      porta = await navigator.serial.requestPort();
+      await porta.open({ baudRate: 115200 });
+      leitor = porta.readable.getReader();
+      limpar(); conectado = true; statusConexao();
+      const dec = new TextDecoder(); let buffer = '';
+      while (conectado && ativo) {
+        const r = await leitor.read();
+        if (r.done) break;
+        buffer += dec.decode(r.value, { stream: true });
+        const linhas = buffer.split(/\r?\n/); buffer = linhas.pop() || '';
+        if (buffer.length > 2000) buffer = '';
+        for (const linha of linhas) {
+          const m = linha.trim().match(/^(\d+)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+          if (m) adicionar(Number(m[1]), Number(m[2]));
+        }
+      }
+    } catch (erro) {
+      if (erro.name !== 'NotFoundError') { console.error(erro); alert('JSLume: ' + erro.message); }
+    } finally {
+      conectado = false;
+      if (leitor) { try { leitor.releaseLock(); } catch (_) {} leitor = null; }
+      if (porta) { try { await porta.close(); } catch (_) {} porta = null; }
+      iniciando = false;
+      if (ativo) statusConexao();
+    }
+  }
+  botao.onclick = () => conectado ? desconectar() : conectar();
+  $('lumeLimpar').onclick = limpar;
+  $('lumeBase').onclick = () => {
+    if (!dados.length) return;
+    const ultimos = dados.slice(-Math.min(20, dados.length));
+    base = ultimos.reduce((s, d) => s + d.lux, 0) / ultimos.length;
+    pico = Math.max(0, ...dados.map(d => d.lux - base));
+    atualizarMostradores(); plotar();
+  };
+  deltaEl.onchange = plotar;
+  $('lumeCSV').onclick = () => {
+    if (!dados.length) return;
+    const conteudo = 'tempo_s,lux,delta_lux\n' + dados.map(d =>
+      `${d.t.toFixed(3)},${d.lux.toFixed(3)},${(d.lux - base).toFixed(3)}`).join('\n');
+    const url = URL.createObjectURL(new Blob([conteudo], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'JSLume.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  window.encerrarJSLume = async () => { ativo = false; await desconectar(); };
+})();

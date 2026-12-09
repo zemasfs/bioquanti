@@ -1,0 +1,20 @@
+JSCardio IoT v1.4 — OTIMIZACAO 250 Hz (alvo)
+
+1. No Arduino IDE 2.3.0, abra JSCardio_R4_WiFi_v14.ino.
+2. Preencha WIFI_SSID e WIFI_PASS (nao compartilhe a senha); SIMULACAO deve continuar true.
+3. Selecione UNO R4 WiFi e grave o novo firmware.
+4. Abra Serial 115200 e anote o NOVO IP (pode nao ser igual ao anterior).
+5. Feche Serial se desejar. Abra o JSPlotly no Chrome e coloque o JSCardio_IoT_R4_v14.txt no Ace > Add.
+6. Informe IP, clique Conectar WiFi. Para teste independente, abra JSCardio_IoT_v14_inox_Ace_local.html.
+7. Acompanhe: amostras/s, perdas de numeros de sequencia e lote recebido.
+
+Mudancas:
+- Firmware: buffer circular 768 amostras; 160 linhas CSV/requisicao; servico de amostras durante o atendimento HTTP.
+- Se a comunicacao bloquear a amostragem, numeros de sequencia sao saltados (lacunas reais ficam visiveis).
+- JavaScript: consultas sequenciais (sem sobreposicao), repeticao rapida se lote estiver cheio, e Plotly ~4,5 atualizacoes/s.
+- Falhas de continuidade (>12 ms ou saltos na sequencia) interrompem a linha em vez de desenhar reta enganosa.
+- Monitoramento de taxa de recebimento (nao equivale a taxa REAL de amostragem sob perda).
+
+LIMITACAO: servidor HTTP sincrono no R4 nao garante 250 amostras REAIS/s. Sem aquisicao por interrupcao/DMA e transporte separado, eventuais pausas do WiFi ainda podem causar lacunas. O objetivo desta versao e reduzir e EXIBIR perdas, nao escondê-las.
+ATENCAO: apenas ECG artificial, sem eletrodos em pessoas neste prototipo nao validado.
+HTTP local sem criptografia. Use rede confiavel. O JSPlotly hospedado em HTTPS pode sofrer restricoes de acesso local; teste no Chrome ou HTML local.

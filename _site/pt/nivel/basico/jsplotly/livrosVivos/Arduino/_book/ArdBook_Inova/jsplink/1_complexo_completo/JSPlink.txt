@@ -1,0 +1,142 @@
+// ArdBook - JSPlink LAB v1 - JSPlotly / Ace
+// Cole no Ace e use Add. Arduino Nano: sketch JSPlink.ino, 115200 baud.
+// Sem Arduino: simulacao. A0 opcional: LDR em divisor resistivo.
+const output = (() => {
+  if (window.__jsplinkDispose) window.__jsplinkDispose();
+  const graph = document.getElementById('grafico');
+  if (!graph) throw Error('Ecra JSPlotly nao encontrado');
+  const aceEl = document.querySelector('.ace_editor');
+  let common = graph.parentElement;
+  while (aceEl && common.parentElement && !common.contains(aceEl)) common=common.parentElement;
+  const panel=document.createElement('section');
+  panel.id='jsplinkLab';
+  panel.style.cssText='box-sizing:border-box;width:100%;padding:14px;margin:12px 0;background:#f1f5f9;color:#243447;border:1px solid #b5c1cd;border-radius:12px;font:14px Arial,sans-serif';
+  if(common!==document.body && common!==document.documentElement) common.after(panel);
+  else graph.parentElement.append(panel);
+  const controls=[
+    ['on','ON (ms)',20,5000,500,10],['off','OFF (ms)',20,5000,500,10],
+    ['duty','PWM (%)',0,100,80,1],['jitter','Jitter temporal (%)',0,80,0,1],
+    ['amp','Ruido na intensidade (p.p.)',0,100,0,1],['dt','Amostragem (ms)',20,1000,50,10],
+    ['gain','Sensibilidade / ganho',0.1,3,1,0.1],['offset','Offset (p.p.)',-50,50,0,1],
+    ['curve','Nao linearidade (p.p.)',-100,100,0,1],['drift','Deriva (p.p./s)',-2,2,0,0.1],
+    ['white','Ruido branco RMS (p.p.)',0,30,0,0.5],['dead','Zona morta (% FE)',0,50,0,1],
+    ['bits','Resolucao (bits)',2,10,10,1],['window','Janela media (N)',1,50,5,1],
+    ['tau','Constante de tempo (ms)',20,3000,300,20]
+  ];
+  panel.innerHTML=`<style>#jsplinkLab button,#jsplinkLab select,#jsplinkLab input[type=number]{padding:7px;border:1px solid #a8b5c4;border-radius:6px;background:white;color:#243447}#jsplinkLab button{cursor:pointer}#jsplinkLab .jpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px}#jsplinkLab .jpcontrol{background:white;padding:9px;border-radius:7px}#jsplinkLab input[type=range]{width:100%;accent-color:#176b87}#jsplinkLab .jprow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}#jsplinkLab table{width:100%;border-collapse:collapse}#jsplinkLab td,#jsplinkLab th{padding:5px;border-bottom:1px solid #ccd5df;text-align:right}</style>
+  <h2 style="margin:0">JSPlink LAB</h2><small>ArdBook | Instrumentacao e metrologia</small>
+  <div class="jprow"><button id="connect">Conectar Arduino</button><button id="demo">Simulacao</button><button id="clear">Limpar</button><button id="csv">Exportar CSV</button><button id="html">Exportar HTML</button><strong id="status">● Simulacao</strong><span id="lamp" style="border-radius:50%;width:22px;height:22px;background:#64748b"></span></div>
+  <div class="jprow"><label>Fonte de aquisicao <select id="source"><option value="pwm">PWM informado (nao optico)</option><option value="ldr">A0 / LDR (real ou simulado)</option></select></label><label>Filtro <select id="filter"><option value="none">Sem filtro</option><option value="ma">Media movel</option><option value="ema">Exponencial</option></select></label><button id="apply">Aplicar ao Arduino</button></div>
+  <div class="jpgrid">${controls.map(([id,label,min,max,val,step])=>`<label class="jpcontrol">${label}: <b id="${id}val">${val}</b><input id="${id}" type="range" min="${min}" max="${max}" value="${val}" step="${step}"></label>`).join('')}</div>
+  <div id="stats" style="margin:12px 0;font-weight:bold"></div>
+  <h3>Portadora PWM (representacao ideal)</h3><small>D9, Nano classico: aproximadamente 490 Hz. Forma calculada pelo duty informado, nao adquirida pela serial.</small><div id="carrier" style="height:190px"></div><h3>Calibracao e repetibilidade</h3><small>A coleta usa somente amostras durante ON (inclusive PWM 0%). Desative jitter e ruido na fonte para ensaios de repetibilidade; use patamares estaveis. Informe referencia independente na unidade escolhida; os resultados adquiridos sao em % de escala. Para PWM, a referencia nominal nao e rastreavel.</small>
+  <div class="jprow"><label>Referencia <input id="ref" type="number" value="80" step="any" style="width:90px"></label><label>N <input id="n" type="number" min="2" max="200" value="10" style="width:65px"></label><button id="capture">Coletar ponto</button><button id="resetcal">Limpar calibracao</button><button id="calcsv">CSV calibracao</button><label><input id="correct" type="checkbox"> Exibir correcao inversa</label></div>
+  <div id="calstatus"></div><div style="overflow:auto"><table><thead><tr><th>Referencia</th><th>N</th><th>Media</th><th>s</th><th>u(A)</th></tr></thead><tbody id="calrows"></tbody></table></div><div id="fit"></div><div id="calplot" style="height:300px"></div>`;
+  const $=id=>panel.querySelector('#'+id), v=id=>Number($(id).value), clip=x=>Math.max(0,Math.min(100,x));
+  const normal=()=>Math.sqrt(-2*Math.log(Math.max(1e-12,Math.random())))*Math.cos(2*Math.PI*Math.random());
+  const uniform=n=>(2*Math.random()-1)*n;
+  const traces=[
+    {name:'Envelope ON/OFF',x:[],y:[],mode:'lines',line:{shape:'hv',color:'#64748b',dash:'dot'},xaxis:'x',yaxis:'y'},
+    {name:'PWM aplicado (%)',x:[],y:[],mode:'lines',line:{shape:'hv',color:'#2563eb'},xaxis:'x',yaxis:'y'},
+    {name:'Adquirido',x:[],y:[],mode:'lines',line:{color:'#d97706'},xaxis:'x',yaxis:'y'},
+    {name:'Condicionado',x:[],y:[],mode:'lines',line:{color:'#059669'},xaxis:'x',yaxis:'y'},
+    {name:'Corrigido',x:[],y:[],mode:'lines',line:{color:'#9333ea'},xaxis:'x',yaxis:'y'},
+    {name:'Frequencia de blink',x:[],y:[],mode:'lines+markers',line:{color:'#2563eb'},xaxis:'x2',yaxis:'y2'},
+    {name:'Frequencia nominal (painel)',x:[],y:[],mode:'lines',line:{dash:'dot',color:'#64748b'},xaxis:'x2',yaxis:'y2'}
+  ];
+  const layout={title:'JSPlink | Sinal e frequencia de piscada',height:520,autosize:true,margin:{l:60,r:18,t:48,b:65},showlegend:true,legend:{orientation:'h',y:-0.2},xaxis:{domain:[0,1],anchor:'y',showticklabels:false},yaxis:{domain:[0.48,1],title:'Amplitude (% FE)'},xaxis2:{domain:[0,1],anchor:'y2',title:'Tempo (s)',matches:'x'},yaxis2:{domain:[0,0.32],title:'Blink (Hz)'},uirevision:'jsplink'};
+  let port=null, reader=null, writer=null, closing=false, disposed=false, busy=false, timer=null, sim=true;
+  let carrierDuty=null;
+  let origin=null, lastT=null, samples=[], pending=[], cal=[], capture=null, ema=null, fifo=[], fit=null, lastPeriod=null;
+  let simStart=performance.now(), nextEdge=simStart, state=false, pwm=0, rise=null, period=0;
+  function status(s,color='#176b87'){ $('status').textContent='● '+s; $('status').style.color=color; }
+  function reset(){origin=null;lastT=null;samples=[];pending=[];fifo=[];ema=null;capture=null;lastPeriod=null;$('calstatus').textContent='';if(graph._fullLayout)Plotly.restyle(graph,{x:Array.from({length:7},()=>[]),y:Array.from({length:7},()=>[])},[0,1,2,3,4,5,6]);}
+  function stats(a){const n=a.length,m=a.reduce((s,x)=>s+x,0)/n;const sd=n>1?Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(n-1)):0;return {n,m,sd,u:sd/Math.sqrt(n)};}
+  function acquire(ms,on,rawPWM,per,adc){
+    if(disposed)return;
+    if(origin===null)origin=ms;
+    const t=(ms-origin)/1000;
+    if(lastT!==null&&t<lastT){reset();origin=ms;return;}
+    const dt=lastT===null?v('dt')/1000:Math.max(0,t-lastT);lastT=t;
+    const applied=rawPWM*100/255;
+    let x=$('source').value==='ldr'?adc*100/1023:applied;
+    x=v('gain')*x+v('offset')+v('curve')*(x/100)**2+v('drift')*t+v('white')*normal();
+    if(Math.abs(x)<v('dead'))x=0;
+    const levels=2**v('bits')-1; x=Math.round(clip(x)*levels/100)*100/levels;
+    fifo.push(x);while(fifo.length>v('window'))fifo.shift();
+    ema=ema===null?x:ema+(1-Math.exp(-dt*1000/v('tau')))*(x-ema);
+    const mode=$('filter').value;
+    const y=mode==='ma'?fifo.reduce((s,z)=>s+z,0)/fifo.length:mode==='ema'?ema:x;
+    const corrected=fit&&$('correct').checked?(y-fit.b)/fit.a:null;
+    const freq=per>0?1000/per:null;
+    const row={t,on:on*100,applied,x,y,corrected,freq,nom:1000/(v('on')+v('off')),adc};
+    samples.push(row);pending.push(row);if(samples.length>50000)samples.shift();
+    if(rawPWM!==carrierDuty){carrierDuty=rawPWM;const T=1000/490,d=rawPWM/255;const xx=[],yy=[];for(let k=0;k<3;k++){xx.push(k*T,k*T+d*T,k*T+d*T,(k+1)*T);yy.push(d>0?5:0,d>0?5:0,d===1?5:0,d===1?5:0);}Plotly.react($('carrier'),[{x:xx,y:yy,mode:'lines',line:{color:'#2563eb'}}],{height:190,margin:{l:45,r:15,t:10,b:45},xaxis:{title:'Tempo (ms)'},yaxis:{title:'V (nominal)',range:[-.3,5.3]}},{responsive:true,displayModeBar:false});}
+    $('lamp').style.background=on?'#2563eb':'#b91c1c';$('lamp').style.opacity=on?String(.35+.65*applied/100):'1';
+    if(capture&&on){capture.values.push(x);if(capture.values.length>=capture.n){cal.push({ref:capture.ref,...stats(capture.values)});capture=null;renderCal();}else $('calstatus').textContent=`Coletando ${capture.values.length}/${capture.n}`;}
+  }
+  function tick(){
+    if(!sim||disposed)return;
+    const now=performance.now();
+    // Simulacao por eventos, sem depender de um delay bloqueante.
+    let guard=0;
+    while(now>=nextEdge&&guard++<1000){
+      state=!state;
+      if(state){if(rise!==null)period=nextEdge-rise;rise=nextEdge;pwm=Math.round(clip(v('duty')+uniform(v('amp')))*255/100);}else pwm=0;
+      const base=v(state?'on':'off');nextEdge+=Math.max(10,base*(1+uniform(v('jitter'))/100));
+    }
+    if(lastT===null||now-simStart-origin-lastT*1000>=v('dt')-1)acquire(now-simStart,state?1:0,pwm,period,Math.round(clip(pwm*100/255)*1023/100));
+  }
+  async function draw(){
+    if(disposed||busy||!pending.length||!graph._fullLayout)return;
+    busy=true;const rows=pending.splice(0);
+    try{
+      const keys=['on','applied','x','y','corrected','freq','nom'];
+      await Plotly.extendTraces(graph,{x:keys.map(()=>rows.map(r=>r.t)),y:keys.map(k=>rows.map(r=>r[k]))},[0,1,2,3,4,5,6],1200);
+      const end=rows[rows.length-1].t;
+      await Plotly.relayout(graph,{'xaxis.range':[Math.max(0,end-20),Math.max(20,end)]});
+      const s=stats(samples.slice(-100).map(r=>r.x));$('stats').textContent=`Media (ultimas ${s.n}): ${s.m.toFixed(2)} % FE | s: ${s.sd.toFixed(2)} | u(A) desativada para sinal ciclico | Blink: ${rows[rows.length-1].freq?.toFixed(3)??'—'} Hz`;
+    }catch(e){console.warn(e);}finally{busy=false;}
+  }
+  function renderCal(){
+    $('calrows').innerHTML=cal.map(r=>`<tr><td>${r.ref}</td><td>${r.n}</td><td>${r.m.toFixed(3)}</td><td>${r.sd.toFixed(3)}</td><td>${r.u.toFixed(3)}</td></tr>`).join('');
+    fit=null;const n=cal.length;let line=[];
+    if(n>=2){const mx=cal.reduce((s,r)=>s+r.ref,0)/n,my=cal.reduce((s,r)=>s+r.m,0)/n;
+      const xx=cal.reduce((s,r)=>s+(r.ref-mx)**2,0),yy=cal.reduce((s,r)=>s+(r.m-my)**2,0),xy=cal.reduce((s,r)=>s+(r.ref-mx)*(r.m-my),0);
+      if(xx>0){const a=xy/xx,b=my-a*mx,r2=yy>0?xy**2/(xx*yy):null;const ends=[Math.min(...cal.map(r=>r.ref)),Math.max(...cal.map(r=>r.ref))];line=[{x:ends,y:ends.map(x=>a*x+b),mode:'lines',name:'Ajuste linear'}];if(Math.abs(a)>1e-9)fit={a,b};$('fit').textContent=`y = ${a.toFixed(5)} x + ${b.toFixed(5)} | R² = ${r2===null?'indefinido':r2.toFixed(5)} | ${n} pontos`; }else $('fit').textContent='Use referencias distintas.';
+    }else $('fit').textContent='Sao necessarios pelo menos dois valores de referencia distintos.';
+    $('calstatus').textContent='';
+    Plotly.react($('calplot'),[{x:cal.map(r=>r.ref),y:cal.map(r=>r.m),error_y:{type:'data',array:cal.map(r=>r.u),visible:true},mode:'markers',name:'Media ± u(A)'},...line],{height:300,margin:{l:55,r:15,t:20,b:50},xaxis:{title:'Referencia (unidade escolhida)'},yaxis:{title:'Resposta (% FE)'}},{responsive:true});
+  }
+  async function send(){if(!writer)return;try{await writer.write(new TextEncoder().encode(`C,${v('on')},${v('off')},${v('duty')},${v('jitter')},${v('amp')},${v('dt')}\n`));}catch(e){status(e.message,'#b91c1c');}}
+  async function disconnect(){closing=true;try{await reader?.cancel();}catch(e){} }
+  $('connect').onclick=async()=>{
+    if(port){await disconnect();return;}
+    if(!navigator.serial){status('Web Serial indisponivel: use Chrome/Edge','#b91c1c');return;}
+    $('connect').disabled=true;
+    try{
+      port=await navigator.serial.requestPort();await port.open({baudRate:115200});sim=false;closing=false;reset();cal=[];renderCal();
+      reader=port.readable.getReader();writer=port.writable.getWriter();$('connect').textContent='Desconectar';$('connect').disabled=false;status('Conectado','#16803c');
+      const decoder=new TextDecoder();let buf='';
+      setTimeout(()=>{if(writer&&!closing&&!disposed)send();},1800);
+      while(!closing&&!disposed){const {value,done}=await reader.read();if(done)break;buf+=decoder.decode(value,{stream:true});const lines=buf.split(/\r?\n/);buf=lines.pop();for(const l of lines){if(l.trim()==='ACK'){status('Conectado / parametros aceitos','#16803c');continue;}if(!/^\d+,\d+,\d+,\d+,\d+$/.test(l.trim()))continue;const a=l.split(',').map(Number);if(a[1]<=1&&a[2]<=255&&a[4]<=1023)acquire(...a);}}
+    }catch(e){if(!closing)status('Serial: '+e.message,'#b91c1c');}
+    finally{try{reader?.releaseLock();}catch(e){}try{writer?.releaseLock();}catch(e){}try{await port?.close();}catch(e){}reader=writer=port=null;closing=false;$('connect').disabled=false;$('connect').textContent='Conectar Arduino';if(!disposed)status('Desconectado');}
+  };
+  $('demo').onclick=()=>{if(port){status('Desconecte antes de simular');return;}reset();cal=[];renderCal();sim=true;simStart=performance.now();nextEdge=simStart;state=false;rise=null;period=0;status('Simulacao');};
+  $('apply').onclick=send;
+  $('clear').onclick=reset;
+  $('source').onchange=()=>{reset();cal=[];renderCal();};
+  controls.forEach(([id])=>{$(id).oninput=()=>{$(id+'val').textContent=$(id).value;if(capture){capture=null;$('calstatus').textContent='Coleta cancelada: parametro alterado.';}if(['gain','offset','curve','dead','bits'].includes(id)&&cal.length){cal=[];renderCal();$('calstatus').textContent='Calibracao reiniciada: modelo de instrumento alterado.';}};});
+  $('capture').onclick=()=>{const n=Math.round(v('n')),ref=v('ref');if(!Number.isFinite(ref)||n<2||n>200)return;capture={n,ref,values:[]};$('calstatus').textContent='Aguardando amostras ON...';};
+  $('resetcal').onclick=()=>{cal=[];capture=null;renderCal();};
+  function download(name,content,type){const u=URL.createObjectURL(new Blob([content],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
+  const csv=()=>['tempo_s,envelope_pct,pwm_pct,adquirido_pct,condicionado_pct,corrigido,blink_Hz,nominal_Hz,ADC',...samples.map(r=>[r.t,r.on,r.applied,r.x,r.y,r.corrected??'',r.freq??'',r.nom,r.adc].join(','))].join('\n');
+  $('csv').onclick=()=>download('JSPlink.csv',csv(),'text/csv');
+  $('calcsv').onclick=()=>download('JSPlink_cal.csv',['referencia,N,media,s,uA',...cal.map(r=>[r.ref,r.n,r.m,r.sd,r.u].join(','))].join('\n'),'text/csv');
+  $('html').onclick=async()=>{if(!graph._fullLayout)return;const img=await Plotly.toImage(graph,{format:'png',width:1100,height:650});const cimg=await Plotly.toImage($('calplot'),{format:'png',width:800,height:400});download('JSPlink_relatorio.html',`<!doctype html><meta charset="utf-8"><title>JSPlink</title><h1>JSPlink LAB</h1><img style="max-width:100%" src="${img}"><h2>Calibracao</h2><p>${$('fit').textContent}</p><img style="max-width:100%" src="${cimg}"><h2>Dados CSV</h2><pre>${csv()}</pre>`,'text/html');};
+  timer=setInterval(()=>{tick();draw();},20);
+  renderCal();
+  window.__jsplinkDispose=()=>{disposed=true;clearInterval(timer);disconnect();try{Plotly.purge($('calplot'));Plotly.purge($('carrier'));}catch(e){}panel.remove();};
+  return {data:traces,layout};
+})();

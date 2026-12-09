@@ -1,0 +1,227 @@
+---
+title: "JSBalance: massa e força com célula de carga e HX711"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+**JSBalance** é um protótipo de instrumentação científica com Arduino Nano, célula de carga de 1 kg, conversor HX711 e painel JSPlotly. Permite medir massa por calibração e calcular a força peso, explorando sensores extensométricos, conversão analógico-digital e incerteza experimental.
+
+**Depois de explorar, você consegue:** relacionar força e deformação, explicar a *ponte de Wheatstone*, realizar tara e calibração com massa conhecida, construir gráficos de massa e força no tempo e avaliar ruído, histerese e repetibilidade.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Da força ao sinal elétrico
+
+A célula de carga é um elemento metálico deformável com extensômetros resistivos (*strain gauges*). Em pequenas deformações, a variação relativa de resistência é aproximadamente proporcional à deformação longitudinal:
+
+$$
+\frac{\Delta R}{R}=GF\,\varepsilon,
+$${#eq-jsbalance-strain}
+
+em que $GF$ é o fator de sensibilidade do extensômetro e $\varepsilon=\Delta L/L$ é a deformação relativa. Os extensômetros integram tipicamente uma **ponte de Wheatstone**, cuja tensão diferencial, para pequenas deformações, é proporcional à força aplicada: 
+
+$$
+V_{\mathrm{out}}\approx S\,V_{\mathrm{exc}}\frac{F}{F_{\mathrm{nom}}},
+$${#eq-jsbalance-ponte}
+
+em que $S$ é a sensibilidade nominal da célula (V/V), $V_{\mathrm{exc}}$ é a tensão de excitação e $F_{\mathrm{nom}}$ corresponde à força nominal. A relação é uma aproximação; o sinal depende da geometria, do sentido da carga e do circuito de ponte. O **HX711** amplifica o pequeno sinal diferencial e o converte em contagens digitais com resolução nominal de 24 bits, que **não equivale a 24 bits de resolução efetiva**.
+
+
+## Repetibilidade e incerteza
+
+Para $n$ leituras de uma massa constante, a dispersão pode ser estimada pelo desvio-padrão amostral:
+
+$$
+s_m=\sqrt{\frac{\sum_{i=1}^{n}(m_i-\overline m)^2}{n-1}}.
+$${#eq-jsbalance-desvio}
+
+A precisão observada depende também de fixação, vibração, temperatura, fonte elétrica e padrão de calibração. O limite de 1 kg é a **capacidade nominal da célula**, não uma garantia de exatidão de 1 g ou 0,01 g.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico, cabo USB de dados e protoboard;
+- célula de carga tipo barra de *1 kg*, módulo *HX711* e fios jumper;
+- suporte rígido para fixar uma extremidade da barra e plataforma para aplicar a carga na outra;
+- massas conhecidas para calibração; Arduino IDE com biblioteca *HX711 (Bogde)*.
+
+## Ligações elétricas
+
+| HX711 | Arduino Nano | Função |
+|:--|:--|:--|
+| `VCC` | `5V` | Alimentação do módulo, se compatível |
+| `GND` | `GND` | Referência comum |
+| `DT` / `DOUT` | `D3` | Dados |
+| `SCK` / `CLK` | `D2` | Relógio |
+
+| Célula (cores usuais) | HX711 | Função |
+|:--|:--|:--|
+| Vermelho | `E+` | Excitação positiva |
+| Preto | `E-` | Excitação negativa |
+| Verde | `A+` | Sinal positivo |
+| Branco | `A-` | Sinal negativo |
+
+*OBS:* cores de fios e marcações dos terminais podem variar conforme o fabricante. Verifique a documentação ou identifique a ponte com multímetro antes de conectar. Não confunda a célula de quatro fios com sensores de três fios. Fixe uma extremidade e aplique a carga na extremidade livre conforme a geometria recomendada, sem ultrapassar 1 kg nem provocar torção ou impacto.  
+
+![Esquema para montagem do protótipo de célula de carga para JSBalance. As cores dos fios são usuais, não universais.](../figuras/jsbalance/circuito/jsbalance_circ.png){#fig-jsbalance_circ width="95%"}
+  
+## Sketch 
+
+Instale a biblioteca `HX711` de Bogde no Gerenciador de Bibliotecas da Arduino IDE. O programa transmite **`ms,raw`** a 115200 baud. A tara e a calibração serão feitas no painel JSPlotly, para manter o sketch mínimo.
+
+```{.cpp filename="jsbalance.ino"}
+#include <HX711.h>
+HX711 balanca;
+const byte PIN_DT = 3;
+const byte PIN_SCK = 2;
+const unsigned long INTERVALO_MS = 100;
+unsigned long ultimo = 0;
+void setup() {
+  Serial.begin(115200);
+  balanca.begin(PIN_DT, PIN_SCK);
+  Serial.println("ms,raw");
+}
+void loop() {
+  if (millis() - ultimo >= INTERVALO_MS && balanca.is_ready()) {
+    ultimo = millis();
+    long raw = balanca.read();
+    Serial.print(ultimo);
+    Serial.print(',');
+    Serial.println(raw);
+  }
+}
+```
+
+A taxa real de atualização depende da configuração física do HX711 (comumente 10 ou 80 amostras/s). O sketch consulta a disponibilidade sem bloquear a execução e não presume que toda consulta produza uma amostra nova.
+:::
+
+::: {.callout-tip} 
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+1. Fixe a célula com uma extremidade apoiada e a outra livre, sem ultrapassar a capacidade nominal.
+2. Confira as conexões conforme @fig-jsbalance_circ e carregue `jsbalance.ino`.
+3. Abra o Monitor Serial a 115200 baud; confirme linhas `ms,raw`. Feche o Monitor Serial.
+4. No JSPlotly, carregue [JSBalance](../apps/JSBalance.js) e clique *Conectar Web Serial* (Chrome/Edge com Web Serial).
+5. Sem carga, aguarde estabilização e clique *Tara*.
+6. Coloque uma massa padrão conhecida (por exemplo, 100 g), informe seu valor e clique *Calibrar*.
+7. Retire e recoloque a massa, observando o retorno ao zero; aplique massas crescentes e decrescentes.
+8. Exporte os dados em CSV; faça regressão de contagens versus massa e compare com @eq-jsbalance-k.
+
+O painel apresenta a leitura bruta, a massa calibrada e a força calculada, além de gráficos temporais. A função *Simular* permite testar o painel sem hardware; os dados simulados não são resultados experimentais.
+:::
+
+::: {.callout-tip}
+# SUGESTÃO
+
+1. **Linearidade:** use cinco massas conhecidas, ajuste $C=a+bm$ e compare $b$ com a calibração de dois pontos.
+2. **Histerese:** compare leituras para a mesma massa durante carga crescente e decrescente.
+3. **Ruído:** calcule $s_m$ para 30 leituras em repouso, usando @eq-jsbalance-desvio.
+4. **Dinâmica:** adicione e retire a massa rapidamente e discuta vibrações e tempo de estabilização.
+5. **Força:** converta massas de 50, 100, 200 e 500 g em newtons pela @eq-jsbalance-forca.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+Uma célula de carga mede a deformação produzida por uma força aplicada, não a massa diretamente. A massa é inferida por calibração sob gravidade conhecida. Mudanças de orientação, posição de aplicação, temperatura ou fixação podem alterar o resultado. A leitura de força peso em newtons pressupõe que a carga esteja estática ou quase estática; acelerações e impactos geram forças adicionais.
+
+O HX711 não fornece diretamente gramas: fornece contagens digitais. Por isso, **a calibração experimental é parte do instrumento**, não um detalhe de programação. Uma calibração multiponto e sua regressão permitem verificar se a hipótese de linearidade é adequada ao conjunto célula–montagem–eletrônica.
+
+## Calibração e tara
+
+Para uma calibração de dois pontos, com contagem em vazio $C_0$ e contagem $C_{\mathrm{ref}}$ sob uma massa padrão $m_{\mathrm{ref}}$ (g), obtém-se:
+
+$$
+k=\frac{C_{\mathrm{ref}}-C_0}{m_{\mathrm{ref}}},
+$${#eq-jsbalance-k}
+
+$$
+m=\frac{C-C_0}{k}.
+$${#eq-jsbalance-massa}
+
+A constante $k$ tem unidades de contagens/g e pode ser negativa, conforme a orientação da célula. A **tara** consiste em determinar $C_0$ com o suporte instalado, porém sem a carga a medir. A força peso associada à massa estimada é:
+
+$$
+F=\frac{m\,(\mathrm{g})}{1000}\,g,
+$${#eq-jsbalance-forca}
+
+com $g\approx9{,}80665\,\mathrm{m\,s^{-2}}$ como valor convencional de referência. Exemplo: 200 g correspondem a aproximadamente 1,9613 N.
+
+### Calibração alternativa com duas massas quaisquer
+
+A versão atual do painel permite registrar duas massas conhecidas $m_1$ e $m_2$ e as respectivas médias de contagens $C_1$ e $C_2$, mesmo quando **nenhuma delas é zero**. A reta de calibração pode ser escrita como $C=a m+b$, em que:
+
+$$
+a=\frac{C_2-C_1}{m_2-m_1},
+$${#eq-jsbalance-cal2-a}
+
+$$
+b=C_1-a m_1,\qquad m=\frac{C-b}{a}.
+$${#eq-jsbalance-cal2-b}
+
+A sensibilidade $a$ pode ter sinal negativo: isso depende da orientação da força e da polaridade das conexões. **Exemplo de bancada:** capture o ponto 1 sem carga (0 g) e o ponto 2 com uma pilha de aproximadamente 23 g, desde que a massa real da pilha tenha sido determinada por uma balança de referência. Alternativamente, duas massas não nulas também definem a reta. Usar duas massas melhora a determinação da relação linear, mas não demonstra, por si só, a linearidade em toda a faixa: para isso, meça massas intermediárias.
+
+
+## Ponte de Wheatstone: definição e princípio de funcionamento
+
+A **ponte de Wheatstone** é um circuito com quatro resistências organizadas em dois divisores de tensão. Aplica-se uma tensão de **excitação**, $V_{\mathrm{exc}}$, entre os terminais superior e inferior; a diferença de potencial entre os pontos médios constitui a **saída diferencial**, $V_{\mathrm{out}}$. A ponte é especialmente adequada para detectar alterações muito pequenas de resistência, que seriam difíceis de observar por uma medida direta.
+
+![Diagrama conceitual da ponte de Wheatstone com quatro extensômetros, alimentação E+/E− e saída diferencial A+/A−.](../figuras/jsbalance/ponte/jsbalance_wheatstone.svg){#fig-jsbalance-wheatstone width="94%"}
+
+No circuito ideal da @fig-jsbalance-wheatstone, definindo a saída como o potencial do nó direito menos o do nó esquerdo, temos:
+
+$$
+V_{\mathrm{out}}=V_{\mathrm{exc}}\left(\frac{R_4}{R_3+R_4}-\frac{R_2}{R_1+R_2}\right).
+$${#eq-jsbalance-wheatstone}
+
+A condição de equilíbrio é $R_1/R_2=R_3/R_4$; nessa condição, $V_{\mathrm{out}}=0$. Quando a barra metálica é solicitada, os *strain gauges* sofrem pequenas variações de resistência, alterando as razões dos braços e produzindo uma tensão diferencial geralmente da ordem de **milivolts ou menos**. Em uma ponte completa de quatro extensômetros ativos, posicionados para aproveitar deformações opostas, a sensibilidade aumenta e alguns efeitos térmicos podem ser parcialmente compensados. A distribuição interna dos extensômetros depende da construção da célula.
+
+## Da ponte ao HX711
+
+Na célula de carga utilizada no JSBalance, os quatro fios típicos correspondem à **excitação** (`E+` e `E−`) e ao **sinal diferencial** (`A+` e `A−`). O módulo HX711 fornece a excitação e amplifica/digitaliza o sinal diferencial da ponte. O Arduino recebe **contagens**, não uma massa em gramas nem uma tensão pronta para exibir. A conversão em massa exige os procedimentos de tara e calibração descritos adiante. A sensibilidade nominal expressa em mV/V significa quantos milivolts de saída são produzidos, na carga nominal, por volt de excitação — não representa a tensão de alimentação do módulo.
+
+**Exemplo ilustrativo:** uma célula especificada como $2\,\mathrm{mV/V}$, alimentada por $5\,\mathrm{V}$ de excitação efetiva, produziria aproximadamente $10\,\mathrm{mV}$ na carga nominal. Esses valores são apenas exemplificativos: meça ou consulte a especificação da sua célula, pois $V_{\mathrm{exc}}$ nos terminais da ponte pode diferir da alimentação `VCC` do módulo.
+
+
+::: {.callout-tip}
+
+## Explorando com multímetro e osciloscópio
+
+O circuito da @fig-jsbalance-wheatstone também pode ser investigado com instrumentos independentes do JSPlotly, sem alterar o sketch. Essas atividades são **opcionais** e voltadas à identificação de tensões, pequenas diferenças de potencial e limitações de medida.
+
+### Multímetro — alimentação e sinal da ponte
+
+1. Com a montagem **desenergizada**, confira os terminais da célula pela documentação e examine a continuidade dos fios. Se for medir resistência, **desconecte a célula do HX711** antes de usar a função ohmímetro. Não meça resistência em circuito energizado.
+2. Com o Arduino alimentado por USB e o HX711 conectado, coloque o multímetro na escala de **tensão contínua (V DC)**. Meça entre `VCC` e `GND` do módulo e anote a tensão de alimentação.
+3. Meça entre `E+` e `E−` para determinar a tensão de excitação efetivamente aplicada à ponte, $V_{\mathrm{exc}}$. Ela **não deve ser presumida** igual a 5 V.
+4. Se o multímetro tiver resolução adequada na escala **mV DC**, meça entre `A+` (ponta vermelha) e `A−` (ponta preta), primeiro sem carga e depois com uma massa conhecida. Registre o valor e a variação $\Delta V_{\mathrm{out}}$. Inverta a carga/orientação somente dentro das condições mecânicas seguras de uso da célula.
+5. Compare o sinal observado com a noção de ponte desequilibrada na @eq-jsbalance-wheatstone e com as contagens lidas pelo JSBalance. Um multímetro comum pode não resolver bem uma diferença de poucos microvolts e pode indicar oscilações ou praticamente zero: isso não invalida o funcionamento do HX711.
+
+A sensibilidade experimental, quando o instrumento possuir resolução suficiente, pode ser expressa por:
+
+$$
+S_{\mathrm{exp}}=\frac{\Delta V_{\mathrm{out}}}{V_{\mathrm{exc}}}\frac{m_{\mathrm{nom}}}{\Delta m},
+$${#eq-jsbalance-mvv}
+
+em V/V (multiplique por $1000$ para mV/V). A relação supõe resposta linear na faixa ensaiada e massas aplicadas na direção correta. Se não houver especificação confiável de massa nominal ou se a leitura diferencial estiver abaixo da resolução do instrumento, **não estime** esse parâmetro.
+
+### Osciloscópio — ruído, estabilização e digitalização
+
+Um osciloscópio pode permitir visualizar o comportamento da excitação e de sinais digitais do HX711. Com um **osciloscópio de bancada aterrado**, prenda a garra de terra **somente ao GND de referência do circuito**, após verificar a referência elétrica. Não conecte a garra de terra diretamente a `A+`, `A−` ou `E+`: isso pode curto-circuitar um nó da ponte. Para observar $A+-A−$ diretamente, utilize **sonda diferencial apropriada** ou instrumento com entradas verdadeiramente isoladas e especificação compatível; o sinal pode ser pequeno demais para a resolução de um osciloscópio comum.
+
+Uma atividade mais acessível consiste em medir `DOUT` e `SCK` do HX711 **em relação ao GND**, com canais separados. Observe a sequência de pulsos de leitura, distinguindo **sinal analógico da ponte** de **transmissão digital** para o Arduino. A temporização depende da taxa de conversão e do sketch; não interprete os pulsos como amostras diretamente proporcionais à massa.
+:
+
+::: {.callout-warning}
+**Segurança instrumental:** use apenas o circuito USB de baixa tensão descrito neste capítulo. Desligue a alimentação antes de mudar conexões. Não utilize instrumentos conectados à rede elétrica para medir nós flutuantes sem verificar as referências e o isolamento. Um osciloscópio comum possui terras de canais interligadas e frequentemente conectadas ao terra de proteção da rede.
+:::
+
+
+
+

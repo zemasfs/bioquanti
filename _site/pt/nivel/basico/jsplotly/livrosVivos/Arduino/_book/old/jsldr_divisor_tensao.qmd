@@ -1,0 +1,105 @@
+### O divisor de tensão
+
+Um *divisor de tensão* é um circuito que divide a tensão ! Obviedades à parte, trata-se de um circuito que permite obter, a partir de uma tensão de alimentação, uma tensão menor cujo valor depende das resistências conectadas em série. Essa ideia é especialmente útil para sensores resistivos: quando a resistência do sensor varia, a tensão disponível para medição também varia.
+
+Pela *Lei de Ohm*, a corrente elétrica que percorre um resistor é dada por:
+
+$$
+I=\frac{V}{R}
+$${#eq-ohm}
+
+Como o LDR e o resistor fixo estão *em série*, a mesma corrente percorre os dois componentes (desconsiderando a corrente muito pequena que entra no pino A0). Por um tratamento algébrico simples, a resistência total é obtida pela soma das duas:
+
+$$
+I=\frac{V_{\mathrm{alim}}}{R_{\mathrm{LDR}}+R_{\mathrm{fixo}}}
+$${#eq-curr}
+
+A entrada A0 mede a tensão *sobre o resistor fixo*, que fica entre A0 e GND. Aplicando novamente a Lei de Ohm, $V_{A0}=I\,R_{\mathrm{fixo}}$, a tensão em A0 pode ser obtida por:
+
+$$
+V_{A0}=V_{\mathrm{alim}}\,\frac{R_{\mathrm{fixo}}}{R_{\mathrm{LDR}}+R_{\mathrm{fixo}}}
+$${#eq-A0}
+
+Como para o circuito, $V_{\mathrm{alim}}\approx5\ \mathrm{V}$ e $R_{\mathrm{fixo}}=10\ \mathrm{k\Omega}$, a tensão em A0 será:
+
+$$
+V_{A0}\approx5\,\frac{10\,000}{R_{\mathrm{LDR}}+10\,000}
+$${#eq-A0fim}
+
+::: {.callout-tip title="O que esperamos ao movimentar a mão?"}
+- **Mais luz no LDR:** a resistência do sensor diminui e a tensão em A0 **aumenta**.
+- **Menos luz no LDR:** a resistência do sensor aumenta e a tensão em A0 **diminui**.
+
+Essa direção de resposta é consequência de termos colocado **o LDR do lado dos 5 V** e o resistor fixo do lado do GND. Se trocarmos as posições, a tendência da leitura será invertida.
+:::
+
+#### 2. Como a tensão se transforma em um número?
+
+No Arduino Nano clássico, `analogRead(A0)` produz valores inteiros de **0 a 1023**, correspondentes aos 1024 níveis de um conversor analógico-digital (ADC) de 10 bits. Com a referência analógica padrão próxima de 5 V, podemos usar a aproximação didática:
+
+$$
+V_{A0}\approx\frac{\mathrm{ADC}}{1023}\times5\ \mathrm{V}
+$$
+
+Por exemplo, uma leitura de **576 ADC** corresponde aproximadamente a:
+
+$$
+V_{A0}\approx\frac{576}{1023}\times5\approx2{,}82\ \mathrm{V}
+$$
+
+Essa leitura não representa diretamente uma intensidade luminosa em *lux*: ela representa a tensão do divisor, convertida em um número. A relação do LDR com a iluminação geralmente é **não linear**.
+
+#### 3. Aplicando aos nossos resultados
+
+Com a resistência fixa de 10 kΩ, podemos inverter a equação do divisor e estimar a resistência instantânea do LDR:
+
+$$
+\boxed{R_{\mathrm{LDR}}=R_{\mathrm{fixo}}\left(\frac{V_{\mathrm{alim}}}{V_{A0}}-1\right)}
+$$
+
+Usando a mesma referência de tensão na alimentação do divisor e no ADC, a expressão aproximada pode ser escrita diretamente em termos da leitura:
+
+$$
+\boxed{R_{\mathrm{LDR}}\approx10\ \mathrm{k\Omega}\left(\frac{1023}{\mathrm{ADC}}-1\right)}
+$$
+
+| Situação ilustrativa | Leitura ADC | Tensão em A0 | Resistência estimada do LDR |
+|:--|--:|--:|--:|
+| Pouca iluminação | 100 | 0,49 V | 92,3 kΩ |
+| Iluminação intermediária | 576 | 2,82 V | 7,76 kΩ |
+| Lanterna diretamente sobre o sensor | 900 | 4,40 V | 1,37 kΩ |
+
+*Os valores são exemplos derivados das leituras observadas no JSLDR; a estimativa supõe alimentação e referência analógica coincidentes. Para ADC = 0, a expressão de resistência não deve ser aplicada diretamente.*
+
+O comportamento é coerente com a experiência: ao aproximar a mão e sombrear o sensor, a leitura cai; com a lanterna do celular, a leitura sobe.
+
+#### 4. Por que escolhemos um resistor de 10 kΩ?
+
+O resistor fixo tem duas funções essenciais: **fechar o caminho de corrente do divisor** e **transformar a mudança de resistência do LDR em uma tensão mensurável**. Com apenas o LDR ligado entre 5 V e A0, praticamente não haveria queda de tensão significativa, pois a entrada analógica tem impedância elevada.
+
+O valor de 10 kΩ é uma escolha didática e prática, frequente em montagens com LDRs. A maior sensibilidade do divisor a mudanças *proporcionais* de resistência ocorre aproximadamente quando $R_{\mathrm{LDR}}$ é semelhante a $R_{\mathrm{fixo}}$. Não existe, entretanto, um único valor ideal para qualquer LDR e qualquer condição de iluminação.
+
+#### 5. Ligação com a filtragem RC
+
+Ao acrescentar um capacitor entre **A0 e GND**, a tensão deixa de acompanhar instantaneamente as alterações mais rápidas do divisor: surge um **filtro passa-baixas**. Em regime estacionário, após o capacitor terminar de carregar ou descarregar, a tensão tende novamente ao valor previsto pela equação do divisor.
+
+Para pequenas variações em torno de uma iluminação fixa, a resistência que governa a resposta do capacitor é a resistência equivalente vista da entrada A0, obtida pelo teorema de Thévenin:
+
+$$
+R_{\mathrm{Th}}=R_{\mathrm{LDR}}\parallel R_{\mathrm{fixo}}=\frac{R_{\mathrm{LDR}}R_{\mathrm{fixo}}}{R_{\mathrm{LDR}}+R_{\mathrm{fixo}}}
+$$
+
+Com a leitura de cerca de 576 ADC, encontramos $R_{\mathrm{LDR}}\approx7{,}76\ \mathrm{k\Omega}$ e, portanto, $R_{\mathrm{Th}}\approx4{,}37\ \mathrm{k\Omega}$. Com um capacitor de 47 µF, a frequência de corte estimada é:
+
+$$
+f_c=\frac{1}{2\pi R_{\mathrm{Th}}C}\approx0{,}78\ \mathrm{Hz}
+$$
+
+Esse resultado ajuda a explicar por que a ondulação rápida do sinal diminuiu fortemente no ensaio com capacitor. Como o LDR varia de resistência com a luz, **a frequência de corte também pode variar**.
+
+::: {.callout-note title="Para investigar na bancada"}
+1. Cubra o LDR com a mão e observe a direção da mudança no mostrador e no gráfico.
+2. Ilumine o LDR com a lanterna do celular e compare o novo valor.
+3. Explique, usando o divisor de tensão, por que as duas intervenções produzem respostas opostas.
+4. Como desafio, preveja o que aconteceria se trocássemos de lugar o LDR e o resistor de 10 kΩ.
+:::

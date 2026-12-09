@@ -1,0 +1,239 @@
+---
+title: "JSVolt: voltimetria digital e instrumentação virtual"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O JSVolt é um protótipo educacional de voltímetro de corrente contínua com Arduino Nano clássico (ATmega328P), Web Serial e JSPlotly. Em sua configuração básica, utiliza o ADC interno do microcontrolador; na configuração avançada, utiliza o ADS1115 adquirido para as atividades de instrumentação. O mensurando é a diferença de potencial entre a entrada e a referência comum. O painel frontal virtual, inspirado em instrumentos de bancada e no LabVIEW, integra indicadores digitais, ponteiro analógico, controle rotativo e gráficos científicos.
+
+**Depois de explorar, você consegue:**
+
+- medir tensões contínuas e compreender a função de um ADC;
+- distinguir resolução nominal, repetibilidade, sensibilidade e exatidão;
+- calibrar um voltímetro com duas referências;
+- operar um painel virtual e distinguir escala de visualização de faixa elétrica;
+- comparar o comportamento de dois conversores analógico-digitais.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Diferença de potencial e digitalização
+
+A diferença de potencial elétrico entre dois pontos é a energia potencial elétrica por unidade de carga. Sua unidade é o volt (J/C). Um voltímetro é ligado em paralelo aos pontos de interesse. Idealmente, sua impedância de entrada seria infinita; na prática, a conexão modifica o circuito em alguma medida.
+
+O ADC interno do Nano clássico tem 10 bits, com códigos de 0 a 1023. A largura nominal do passo de quantização é
+
+$$
+q_N=\frac{V_{\mathrm{ref}}}{2^{10}}.
+$$ {#eq-jsvolt-lsb}
+
+Com referência nominal de 5 V, obtém-se 4,883 mV por código. Para a visualização, adota-se a aproximação de extremos, como no JSTurb:
+
+$$
+V_N=\frac{D_N}{1023}V_{\mathrm{ref}}.
+$$ {#eq-jsvolt-nano}
+
+A referência padrão é a alimentação analógica do Nano, não necessariamente 5,000 V. Meça-a sob carga com multímetro. A aproximação de extremos não altera a largura nominal do passo da @eq-jsvolt-lsb.
+
+## ADS1115
+
+O ADS1115 é um conversor delta-sigma com multiplexador, amplificador de ganho programável e comunicação I²C. Nesta montagem utilizamos AIN0 em modo single-ended, alimentação de 5 V e ganho configurado para fundo de escala bipolar de ±4,096 V. O código é assinado; para entradas positivas utilizam-se nominalmente os códigos 0 a 32767. A conversão é
+
+$$
+q_A=\frac{4,096}{32768}=0,000125\;\mathrm{V},\qquad V_A=D_Aq_A.
+$$ {#eq-jsvolt-ads}
+
+O passo nominal é 125 µV, cerca de 39 vezes menor que o do Nano a 5 V. Isso não significa exatidão 39 vezes maior, nem 16 bits positivos em modo single-ended. Pequenos códigos negativos próximos de zero podem decorrer de offset e ruído. A faixa do PGA não autoriza tensões externas aos limites de alimentação. Neste capítulo, restringimos a entrada do ADS1115 a 0–4,0 V.
+
+## Carregamento do circuito
+
+Para uma fonte equivalente de Thévenin, com tensão $V_s$, resistência $R_s$ e impedância resistiva de entrada $R_{in}$, temos
+
+$$
+V_m=V_s\frac{R_{in}}{R_s+R_{in}}.
+$$ {#eq-jsvolt-load}
+
+O modelo é simplificado: entradas de ADC podem apresentar comportamento dinâmico de amostragem. Fontes de baixa impedância favorecem a aquisição; para o Nano, a recomendação usual é resistência de fonte da ordem de 10 kΩ ou inferior. Um buffer pode reduzir o carregamento, respeitando seus próprios limites elétricos.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+| Componente | Especificação |
+|---|---|
+| Arduino | Nano clássico, 5 V, ATmega328P |
+| ADC externo (opcional) | ADS1115 clássico, endereço 0x48 |
+| Fonte de teste | Pilha AA isolada ou potenciômetro de 10 kΩ |
+| Outros | Protoboard, jumpers, multímetro |
+
+## Configuração A — Nano puro
+
+| Origem | Destino |
+|---|---|
+| Positivo da pilha | A0 |
+| Negativo da pilha | GND |
+| USB | Alimentação e comunicação |
+
+![Esquema funcional do JSVolt com ADC interno.](../figuras/jsvolt/circuit/jsvolt_nano.png){#fig-jsvolt-nano width="100%"}
+
+## Configuração B — Nano e ADS1115
+
+| ADS1115 | Nano ou fonte |
+|---|---|
+| VDD/VCC | 5V (módulo compatível) |
+| GND | GND comum e negativo da pilha |
+| SDA | A4 |
+| SCL | A5 |
+| ADDR | GND (endereço 0x48) |
+| AIN0 | Positivo da pilha |
+| ALRT, AIN1–3 | Não conectados |
+
+![Esquema funcional do JSVolt com ADS1115.](../figuras/jsvolt/circuit/jsvolt_ads1115.png){#fig-jsvolt-ads width="100%"}
+
+Confirme os nomes dos terminais na placa real. A ordem física varia entre fabricantes. Não conecte duas fontes de alimentação diretamente entre si. Nunca utilize rede elétrica, fontes não isoladas, baterias de tensão elevada ou entradas negativas. O knob virtual não fornece proteção contra sobretensão. Para gerar uma tensão ajustável, conecte as extremidades de um potenciômetro de 10 kΩ entre GND e uma fonte DC isolada de até 3 V; ligue o cursor à entrada do ADC e una as referências comuns.
+
+## Sketches
+
+Utilize o Arduino IDE e 115200 baud. Para o ADS1115, instale **Adafruit ADS1X15** e suas dependências pelo gerenciador de bibliotecas. Escolha somente um sketch por montagem. Ambos enviam o protocolo `t,adc,fonte`, com tempo em segundos, código inteiro e identificador NANO ou ADS. O painel reconhece automaticamente o conversor.
+
+
+```{.cpp filename="JSVolt_Nano.ino"}
+// JSVolt - Arduino Nano ATmega328P, entrada A0, USB 115200
+const unsigned long INTERVALO = 100;
+unsigned long anterior = 0;
+void setup() {
+  analogReference(DEFAULT);
+  Serial.begin(115200);
+  Serial.println(F("t,adc,fonte"));
+}
+void loop() {
+  unsigned long agora = millis();
+  if (agora - anterior < INTERVALO) return;
+  anterior = agora;
+  int adc = analogRead(A0);
+  Serial.print(agora / 1000.0, 3);
+  Serial.print(','); Serial.print(adc); Serial.println(F(",NANO"));
+}
+```
+
+```{.cpp filename="JSVolt_ADS1115.ino"}
+// JSVolt - Nano + ADS1115 (biblioteca Adafruit ADS1X15)
+#include <Wire.h>
+#include <Adafruit_ADS1X15.h>
+Adafruit_ADS1115 ads;
+unsigned long anterior = 0;
+void setup() {
+  Serial.begin(115200);
+  if (!ads.begin(0x48)) {
+    Serial.println(F("ERRO: ADS1115 ausente"));
+    while (true) delay(1000);
+  }
+  ads.setGain(GAIN_ONE); // +/-4.096 V, 125 uV/LSB
+  ads.setDataRate(RATE_ADS1115_128SPS);
+  Serial.println(F("t,adc,fonte"));
+}
+void loop() {
+  unsigned long agora = millis();
+  if (agora - anterior < 100) return;
+  anterior = agora;
+  int16_t adc = ads.readADC_SingleEnded(0);
+  Serial.print(agora / 1000.0, 3);
+  Serial.print(','); Serial.print(adc); Serial.println(F(",ADS"));
+}
+```
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel JSPlotly
+
+Carregue [JSVolt](../apps/JSVolt.js) no Ace e pressione *Add*. O painel é inserido após a área do editor, quando identificada. Utilize um navegador com Web Serial (Chromium em HTTPS ou localhost). Feche o monitor serial e pressione **Conectar USB**. O indicador LED verde sinaliza a abertura da porta; dados válidos aparecem no display. O modo **Demo** funciona sem Arduino e é identificado explicitamente como simulação. A seleção ADC Demo não modifica o firmware real.
+
+O painel apresenta tensão digital, código ADC, passo nominal, média e desvio-padrão amostral das últimas 20 leituras. O indicador analógico acompanha a tensão corrigida. O knob pode ser manipulado pelo mouse, toque ou teclas direcionais: selecione **Escala visual** para escolher 0,1; 0,5; 1; 2 ou 5 V, ou **Tensão Demo** para variar a fonte simulada entre 0 e 4 V. A escala afeta o gráfico e o ponteiro, não o ADC. O aviso de fora de escala não indica necessariamente saturação elétrica. Autoescala escolhe a menor escala disponível que acomoda o máximo recente. Valores negativos ou acima da escala continuam armazenados e podem ser inspecionados no CSV.
+
+A chave Aquisição ON/OFF permite pausar o registro local sem interromper o firmware. A janela temporal pode ser de 10, 30 ou 60 s. Limpar remove os dados e as capturas pendentes, mantendo a calibração aplicada. A troca de sessão ou conversor reinicia dados e calibração. Exportar CSV salva até 20000 registros recentes; Exportar HTML gera um relatório com gráfico da janela exibida e dados. A referência do Nano pode ser alterada em Definir; uma alteração invalida a calibração anterior.
+
+## Calibração instrumental
+
+Escolha duas tensões estáveis e bem separadas dentro da faixa permitida. Registre o valor medido simultaneamente no multímetro no campo Ref. 1. Aguarde 20 novas leituras estáveis e pressione Capturar 1. Repita para Ref. 2 e Capturar 2. Pressione **Aplicar = Add**. O painel calcula
+
+$$
+a=\frac{V_{r2}-V_{r1}}{V_{m2}-V_{m1}},\qquad b=V_{r1}-aV_{m1}.
+$$ {#eq-jsvolt-cal}
+
+A tensão corrigida passa a ser
+
+$$
+V_{cal}=aV_m+b.
+$$ {#eq-jsvolt-correct}
+
+A transformação é aplicada aos registros anteriores e futuros da sessão. A calibração não aumenta a resolução física do ADC. Use um terceiro ponto independente para avaliar o erro residual.
+
+### A matemática por trás do botão Aplicar
+
+Exemplo exclusivamente didático: se as médias brutas forem 0,020 V e 2,970 V, e as referências forem 0,000 V e 3,000 V, então $a=3/2,95\approx1,016949$ e $b\approx-0,020339$ V. Uma leitura bruta de 1,500 V resulta em aproximadamente 1,50508 V. Esses números não são resultados experimentais do protótipo.
+
+## Experimento 1 — Pilha AA
+
+Meça a tensão em circuito aberto com o multímetro e com cada configuração. Registre média, desvio-padrão e diferença em relação ao multímetro. Não conecte a pilha ao terminal 5V. Compare a repetibilidade, sem assumir que o multímetro seja um padrão perfeito.
+
+## Experimento 2 — Linearidade e resolução
+
+Utilize o potenciômetro alimentado por uma fonte de até 3 V. Escolha cinco posições e anote as tensões de referência. Calibre com dois extremos e examine os três pontos intermediários. Faça pequenos ajustes no cursor e compare a mudança de códigos dos dois ADCs. Não altere a tensão de referência entre ensaios sem registrar a mudança.
+
+## Experimento 3 — Descarga de capacitor
+
+Carregue um capacitor de 47 µF (observe polaridade) com uma fonte de até 3 V. Desconecte o positivo da fonte e coloque um resistor de 100 kΩ em paralelo ao capacitor, mantendo a referência comum. Registre a tensão durante a descarga, sem reconectar a fonte. O modelo ideal é
+
+$$
+V(t)=V_0e^{-t/RC}.
+$$ {#eq-jsvolt-rc}
+
+A constante de tempo nominal é 4,7 s. A impedância de entrada, fuga do capacitor, tolerâncias e amostragem podem alterar a curva. Compare o tempo de queda até $V_0/e$ com a previsão e discuta as limitações do modelo de carregamento.
+
+## Resultados experimentais
+
+<!-- Inserir fotografias e capturas reais da bancada após a realização dos ensaios. -->
+
+Registre os resultados sem substituir dados reais por curvas do modo Demo.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## Metrologia
+
+A resolução nominal descreve o passo de quantização, enquanto a repetibilidade descreve a dispersão sob condições definidas. A exatidão é um conceito qualitativo de proximidade do valor verdadeiro; o erro pode ser estimado frente a uma referência conhecida. O número de dígitos exibidos não estabelece a incerteza da medida.
+
+A calibração afim corrige estimativas de ganho e offset. Não elimina não linearidade, deriva térmica, ruído ou erros do padrão. Um resultado científico requer condições de medida documentadas, avaliação de incerteza e rastreabilidade quando aplicável.
+
+## Processamento digital
+
+O firmware transmite nominalmente 10 amostras por segundo. A frequência de Nyquist da série é 5 Hz; componentes acima desse limite podem sofrer aliasing. A taxa interna do ADS1115 (128 conversões/s) não equivale à taxa de registros enviada. O painel calcula estatísticas sem suavizar a série bruta. Para $n$ leituras, o desvio-padrão amostral é
+
+$$
+s=\sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(V_i-\bar V)^2}.
+$$ {#eq-jsvolt-sd}
+
+## Instrumentação virtual
+
+O painel frontal separa a camada física (fonte, ADC e comunicação), a camada de processamento (conversão, calibração e estatística) e a interface humana (knob, chave, LED, display e gráfico). O controle rotativo usa SVG e eventos de ponteiro; o gráfico usa Plotly. A mesma arquitetura permite substituir o hardware sem reconstruir toda a interação. Esse é um primeiro passo para instrumentos integrados de calorimetria, fotometria e eletroanálise.
+:::
+
+::: {.callout-tip}
+# COMPLEMENTOS
+
+**Multímetro:** utilize a função V DC, pontas nos terminais COM e V, em paralelo com a entrada. Compare leituras simultâneas e documente faixa e resolução do instrumento.
+
+**Osciloscópio:** observe a descarga RC com acoplamento DC e referência comum. Use somente circuito isolado de baixa tensão e confira o aterramento do instrumento antes de conectar a garra. Compare a curva com a aquisição de 10 Hz; o JSVolt não substitui um osciloscópio de maior largura de banda.
+:::
+
+## Referências
+
+- Microchip. *ATmega328P Data Sheet*. <https://www.microchip.com/en-us/product/ATmega328P>
+- Texas Instruments. *ADS1115 Data Sheet*. <https://www.ti.com/product/ADS1115>
+- Adafruit. *ADS1X15 Arduino Library*. <https://github.com/adafruit/Adafruit_ADS1X15>
+- MDN. *Web Serial API*. <https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API>

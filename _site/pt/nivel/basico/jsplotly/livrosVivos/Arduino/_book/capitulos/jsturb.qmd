@@ -1,0 +1,237 @@
+---
+title: "JSTurb: turbidimetria com módulo sensor"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O JSTurb é um protótipo educacional de instrumento óptico que associa uma sonda de turbidez, seu módulo condicionador, um Arduino Nano clássico (ATmega328P) e o JSPlotly. A aquisição é transmitida exclusivamente por USB (Web Serial), sem rede Wi-Fi. O mensurando de interesse é a turbidez da suspensão; a sonda transduz alterações ópticas em sinal elétrico, o Arduino digitaliza a tensão e o software estima uma resposta relativa mediante calibração.
+
+**Depois de explorar, você consegue:**
+
+- distinguir turbidimetria de nefelometria;
+- adquirir e interpretar tensão e códigos ADC;
+- construir uma escala relativa de turbidez e avaliar suas limitações;
+- investigar diluições, sedimentação, sensibilidade e repetibilidade;
+- compreender como uma sonda em solução pode detectar um sinal sem que seus componentes eletrônicos tenham contato físico com a solução.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Turbidimetria e nefelometria
+
+Partículas suspensas modificam a propagação da radiação por espalhamento e absorção. Na turbidimetria de transmissão, observa-se a redução do fluxo que chega ao detector no sentido de propagação do feixe. Na nefelometria, observa-se a radiação espalhada em uma direção definida, frequentemente a 90° em relação ao feixe incidente. A geometria, o comprimento de onda, o tamanho e o índice de refração das partículas influenciam a resposta.
+
+Para uma intensidade transmitida $I$ e uma intensidade de referência $I_0$, a transmitância e a atenuação aparente são
+
+$$
+T=\frac{I}{I_0},\qquad A_{\mathrm{ap}}=-\log_{10}T.
+$$ {#eq-jsturb-trans}
+
+Um modelo simplificado de extinção em meio homogêneo é
+
+$$
+I=I_0\exp(-\mu_{\mathrm{ext}}l),
+$$ {#eq-jsturb-ext}
+
+em que $l$ é o caminho óptico e $\mu_{\mathrm{ext}}$ é o coeficiente de extinção em unidades de comprimento inverso. Espalhamento múltiplo, luz parasita e geometria finita podem invalidar essa aproximação. A tensão do módulo não deve ser identificada diretamente com intensidade óptica sem caracterização do ganho e do deslocamento eletrônico.
+
+## Digitalização e escala relativa
+
+O ADC de 10 bits do Nano fornece códigos de 0 a 1023. Para a referência nominal de 5 V, a resolução ideal é aproximadamente $5/1024=4{,}88$ mV por código. A conversão adotada para visualização é a aproximação de extremos
+
+$$
+\widehat V=V_{\mathrm{ref}}\frac{D}{1023}.
+$$ {#eq-jsturb-adc}
+
+O firmware transmite a média de 32 leituras a cada 250 ms. A tensão de referência deve ser medida sob carga e informada no painel. A escala relativa utiliza as tensões médias $V_c$ e $V_t$ de uma referência clara e de uma suspensão turva, respectivamente:
+
+$$
+J=100\frac{V-V_c}{V_t-V_c}.
+$$ {#eq-jsturb-index}
+
+A escala vale 0% e 100% nessas duas referências; valores externos não são truncados. Não representa porcentagem de sólidos, transmitância nem NTU. A calibração pode ser realizada independentemente do sentido da resposta do módulo. Para expressar resultados em unidades de turbidez é necessária calibração com padrões adequados, caracterização da geometria e validação contra método de referência; este protótipo não é um nefelômetro certificado.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+| Componente | Especificação |
+|---|---|
+| Microcontrolador | Arduino Nano clássico, ATmega328P, 5 V |
+| Sensor | Sonda óptica de turbidez e módulo condicionador |
+| Alimentação | USB 5 V |
+| Outros | Protoboard, jumpers, recipientes, água e suspensão |
+
+
+| Terminal funcional do módulo | Conexão |
+|---|---| 
+| VCC (se especificado para 5 V) | 5V do Nano |
+| GND | GND do Nano |
+| AO ou saída A/D em modo analógico | A0 do Nano |
+| DO, se existente | Não conectado |
+
+Conecte a sonda ao condicionador conforme as inscrições e documentação da variante adquirida. A fotografia mostra somente o verso da placa Sensor v1.1; a ordem física dos terminais e as cores dos fios não foram confirmadas. Não energize até identificar os pinos. Confira a tensão de saída com multímetro antes de ligá-la ao A0: deve permanecer entre GND e a alimentação efetiva do Nano. O SEN0189 é um exemplo de módulo semelhante com saída especificada de 0 a 4,5 V, mas não foi confirmada a identidade do exemplar fotografado. Não mergulhe o conector ou partes não seladas.
+
+![Esquema de ligações elétricas para o JSTurb em Arduino.](../figuras/jsturb/circuit/jsturb_circ.png){#fig-jsturb-circ width="100%"} 
+ 
+## Sketch 
+
+Selecione Arduino Nano e o processador correspondente no Arduino IDE. Use 115200 baud. O protocolo é CSV com duas colunas: tempo em segundos e média do ADC.
+
+```{.cpp filename="JSTurb.ino"}
+const byte PINO = A0;
+const byte N = 32;
+const unsigned long INTERVALO = 250;
+unsigned long anterior = 0;
+void setup() {
+  Serial.begin(115200);
+  analogReference(DEFAULT);
+  Serial.println("t,adc");
+}
+void loop() {
+  unsigned long agora = millis();
+  if (agora - anterior < INTERVALO) return;
+  anterior = agora;
+  unsigned long soma = 0;
+  for (byte i=0; i<N; i++) { soma += analogRead(PINO); delay(2); }
+  Serial.print(agora / 1000.0, 3);
+  Serial.print(',');
+  Serial.println(soma / float(N), 3);
+}
+```
+
+A montagem do protótipo para quantificação de turbidez em amostras é dada na @fig-jsturb_mont.
+
+![Montagem do protótipo para JSturb com módulo  e sensor V1.1. Para os ensaios, basta um pouco de água e de leite.](../figuras/jsturb/fotos/jsturb_mont.jpeg){#fig-jsturb_mont width="55%"} 
+ 
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel JSPlotly
+
+Carregue [JSTurb](../apps/JSTurb.js) no Ace e pressione *Add*. Em navegador compatível com Web Serial, servido por HTTPS ou localhost, feche o monitor serial, pressione *Conectar USB* e selecione a porta. O gráfico começa automaticamente. Informe a Vref medida. O primeiro gráfico apresenta a tensão estimada; o segundo apresenta o índice após calibração. O painel calcula média e desvio-padrão amostral das últimas 20 aquisições, exporta CSV e um relatório HTML com imagens dos gráficos e dados. O gráfico exibe até 1000 registros e o armazenamento mantém até 20000 registros recentes. Limpar remove os registros, preservando a calibração.
+
+## Calibração instrumental
+
+A passagem do ar para a água modifica as condições de propagação da luz entre o emissor e o fotodetector, particularmente devido à mudança do índice de refração do meio. Isso pode alterar a reflexão nas interfaces ópticas, o acoplamento luminoso e a quantidade de radiação que chega ao detector. Portanto, o ar não deve ser utilizado como referência de turbidez zero. A referência adequada para o experimento é a água destilada, mantendo a geometria e a profundidade de imersão constantes.
+
+Com água clara, aguarde estabilização e pressione *Capturar clara*. Substitua pela suspensão de referência, mantendo a geometria e a temperatura; aguarde pelo menos 20 novas aquisições e pressione *Capturar turva*. Pressione *Aplicar = Add*. O índice é recalculado também para os registros anteriores, usando a mesma calibração. Registre as duas referências e a Vref no caderno de laboratório. Evite saturação do ADC e referências pouco separadas.
+
+<!-- ## Resultados
+
+Resposta instrumental do JSTurb durante a transferência da sonda óptica do ar para a água destilada. Observa-se um aumento da tensão estimada de aproximadamente 1,98 V para 2,341 V, seguido de estabilização do sinal, com desvio-padrão de 0,5 mV nas últimas 20 leituras. A variação observada evidencia a influência das propriedades ópticas do meio sobre a resposta do sensor, justificando a utilização da água destilada, e não do ar, como referência para a calibração relativa da turbidez. -->
+
+
+
+## Experimento 1 — Diluições sucessivas
+
+Prepare uma suspensão diluída de leite em água como referência turva e faça diluições volumétricas com a mesma água. Para cada mistura, registre a fração de suspensão original $f=V_{\mathrm{estoque}}/V_{\mathrm{final}}$ e a média de tensão. Mantenha a geometria e controle bolhas. Construa um gráfico de tensão ou índice em função de $f$, investigue a faixa aproximadamente linear e verifique uma diluição intermediária independente. A suspensão de leite é apenas um material didático, não um padrão de NTU.
+
+## Experimento 2 — Sedimentação
+
+Prepare uma suspensão diluída de argila, homogeneíze e mantenha o sensor fixo, sem contato com o fundo. Inicie a aquisição e acompanhe a resposta durante a sedimentação. Exporte os dados e compare diferentes intervalos temporais. Um modelo empírico possível é
+
+$$
+J(t)=J_\infty+(J_0-J_\infty)e^{-t/\tau_s}.
+$$ {#eq-jsturb-sed}
+
+O parâmetro $\tau_s$ é uma constante de tempo aparente; o modelo não é uma lei universal de sedimentação. Evite interpretar alterações da resposta como concentração absoluta sem calibração específica.
+
+## Experimento 3 — Repetibilidade
+
+Retire, enxágue e reposicione a sonda na mesma amostra em cinco ensaios. Compare as médias de cada ensaio e sua dispersão. Diferencie ruído de curto prazo de variabilidade de reposicionamento. Registre iluminação, temperatura e presença de bolhas.
+
+## Resultados experimentais: adições sucessivas de leite
+
+Na @fig-jsturb_leite, a sonda inicialmente em contato com o ar apresenta tensão próxima de 2,29 V. Após a imersão em água destilada, o sinal se estabiliza em torno de 2,55 V, permitindo a captura da referência clara. A primeira adição de 1 mL de leite, aproximadamente aos 125 s, reduz a tensão para cerca de 2,27 V, constituindo a referência turva. As adições seguintes, próximas de 164 e 201 s, produzem novos patamares em torno de 2,07 e 1,864 V, respectivamente. Os transientes durante a manipulação podem decorrer da movimentação da sonda, da mistura e de bolhas; suas causas não foram isoladas experimentalmente. 
+
+::: {#fig-jsturb_leite layout-ncol=1}  
+
+![JSturb em operação, com sonda turbidimétrica imersa em água.](../figuras/jsturb/result/jsturb_res.png){#fig-jsturb_res width="100%"}  
+
+![Calibração com 1 ml de leite adicionado à água, e adições sucessivas da mesma quantidade da suspensão.](../figuras/jsturb/result/jsturb_res2.png){#fig-jsturb_res2 width="100%"}    
+  
+Ensaio de calibração para JSturb (A) e adições sucessivas de leite (B) para demonstrar a resposta turbidimétrica quantitativa do protótipo. A reposta em (B) representa o índice relativo de turbidez durante as adições sucessivas de 1 mL de leite.
+:::
+
+A diminuição progressiva da tensão é consistente com a atenuação da radiação transmitida pela dispersão coloidal do leite, que contém, entre outros constituintes, glóbulos de gordura e micelas de caseína. Os patamares evidenciam a capacidade de discriminar as condições experimentais. A última captura apresenta média de 1,864 V e desvio-padrão de 0,0010 V nas últimas 20 leituras processadas. Essa dispersão de curto prazo não equivale à exatidão nem à resolução do instrumento. A diferença entre os degraus sugere investigar a linearidade, sem permitir concluir sobre ela sem replicatas e controle dos volumes. O volume inicial de água não foi informado; portanto, os valores de 1, 2 e 3 mL representam volumes acumulados de leite, não concentrações.
+
+### A matemática por trás do botão Aplicar
+
+Os botões *Capturar clara* e *Capturar turva* calculam a média das últimas 20 leituras e armazenam as tensões de referência $V_c$ e $V_t$. O botão *Aplicar = Add* ativa a transformação afim da @eq-jsturb-index, tanto para os dados armazenados quanto para as novas leituras. Neste ensaio, $V_c=2{,}54748$ V e $V_t=2{,}27028$ V, com diferença de $0{,}27720$ V. Assim,
+
+$$
+J(V)=100\frac{2{,}54748-V}{0{,}27720}.
+$$ {#eq-jsturb-index-exp}
+
+Para a última tensão média indicada, $V=1{,}864$ V, obtém-se $J\approx246{,}57\%$. Para o patamar intermediário estimado em 2,07 V, obtém-se aproximadamente 172,25%. A sensibilidade da transformação matemática é
+
+$$
+\frac{dJ}{dV}=-\frac{100}{0{,}27720}\approx -360{,}75\;\mathrm{p.p.\,V^{-1}}.
+$$ {#eq-jsturb-index-gain}
+
+Esse coeficiente é o ganho da conversão de escala, não a sensibilidade analítica em função da concentração. A dispersão de 1 mV corresponde, nessa transformação, a aproximadamente 0,36 ponto percentual. A escala não é limitada a 0–100%: a referência turva é arbitrária e as adições posteriores extrapolam sua resposta. O índice não representa porcentagem de leite, perda percentual de intensidade luminosa nem turbidez em NTU. O valor obtido no ar também não representa turbidez da água: a mudança de meio altera as interfaces ópticas.
+::: 
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## Metrologia
+
+A sensibilidade instrumental pode ser estimada pela inclinação $S=\Delta V/\Delta f$ em uma faixa de diluições. A resolução nominal do ADC não equivale à resolução em turbidez, pois a conversão depende da sensibilidade e do ruído. A repetibilidade avalia a dispersão sob condições definidas, não a exatidão em relação a um método de referência.
+
+## Processamento digital
+
+O sketch utiliza uma média em bloco de 32 amostras. Para ruídos independentes de variância igual, o desvio-padrão da média é $\sigma/\sqrt{32}$; ruídos correlacionados podem não seguir essa redução. A taxa nominal de saída de 4 Hz implica frequência de Nyquist de 2 Hz para a série transmitida. A média em bloco não assegura rejeição de todas as frequências que podem gerar aliasing.
+ 
+
+## Instrumentação óptica e fototransistor
+
+O fato de não haver contato elétrico direto entre o elemento fotossensível e a solução é uma das características mais interessantes da instrumentação óptica. Embora as superfícies externas da sonda estejam em contato com a amostra, seus elementos optoeletrônicos permanecem isolados. O mesmo princípio geral está presente em inúmeras outras técnicas científicas: espectrofotometria, fluorimetria, nefelometria, fotometria de chama e até na fotopletismografia explorada no *JSPulse*.
+
+Diferentemente do eletrodo de pH, cuja membrana estabelece uma interface físico-química com a solução, uma sonda óptica pode investigar o meio por meio da radiação que o atravessa. A parte selada da sonda fica em contato com a água, mas os componentes eletrônicos podem permanecer isolados dela. Em uma geometria de transmissão, um emissor luminoso, frequentemente um LED infravermelho, lança radiação através de uma janela transparente e do espaço ocupado pela amostra. Outra janela permite que uma fração dessa radiação alcance o fotodetector. As partículas do leite espalham a luz em várias direções; parte da radiação deixa de alcançar o detector. A absorção, as reflexões e a geometria também podem contribuir para a resposta observada.
+
+### Como o fototransistor transforma luz em corrente ? {.unnumbered} 
+
+![Representação de um fototransistor com resistor de carga no emissor.](../figuras/jsturb/circuit/jsturb_fototrans.png){#fig-jsturb_fototrans width="45%"}   
+
+Em um fototransistor bipolar (@fig-jsturb_fototrans), os fótons absorvidos na região fotossensível geram pares elétron-lacuna, produzindo uma fotocorrente que atua como uma corrente de base. A ação transistor amplifica essa corrente. Em um modelo simplificado, dentro da região ativa e para comprimento de onda e temperatura fixos:
+
+$$
+I_C\approx I_{\mathrm{esc}}+\beta\mathcal{R}_\lambda P_{\mathrm{det}},
+$$ {#eq-jsturb-fototransistor}
+
+
+
+Em que $I_C$ é a corrente de coletor, $I_{\mathrm{esc}}$ é a corrente no escuro, $\beta$ é um ganho efetivo de corrente, $\mathcal{R}_\lambda$ é a responsividade primária (A/W) e $P_{\mathrm{det}}$ é a potência óptica incidente no detector (W). A expressão é ilustrativa e não descreve saturação ou todas as não linearidades do dispositivo. Uma resistência de carga converte corrente em tensão: em uma topologia com leitura no emissor, $V_E=R_E I_E$; em uma topologia com resistência no coletor, $V_C=V_{CC}-R_C I_C$. O condicionador pode introduzir ganho, inversão e deslocamento. Por isso, o sentido da resposta depende do circuito; no JSTurb, a tensão diminuiu com as adições de leite (@fig-jsturb_mech). O esquema interno e o tipo exato de fotodetector da unidade utilizada não foram confirmados, de modo que o fototransistor é apresentado como modelo didático de transdução, não como identificação comprovada do componente.
+
+![Modelo funcional de uma sonda turbidimétrica de transmissão. As janelas transparentes isolam os componentes eletrônicos da solução. Os raios vermelhos são representações didáticas da radiação.](../figuras/jsturb/circuit/jsturb_mech.png){#fig-jsturb_mech width="60%"}   
+ 
+*A cadeia instrumental compreende emissão, interação óptica com a amostra, fotodetecção, conversão corrente-tensão, condicionamento, digitalização pelo ADC do Arduino, transmissão Web Serial e conversão matemática no JSPlotly*. O mensurando é a turbidez de interesse, enquanto o detector responde diretamente à potência óptica recebida. O Arduino mede uma tensão e o software calcula um índice relativo. Assim, a informação da amostra chega ao sistema eletrônico por meio da luz, sem exigir contato elétrico entre os elementos optoeletrônicos e a solução. Manter profundidade, geometria, iluminação externa e limpeza das janelas constantes é essencial para comparar as medidas.
+ 
+Em síntese, as diferentes grandezas envolvidas no JSTurb são:
+
+- Mensurando de interesse: turbidez da amostra.
+- Grandeza diretamente detectada: potência óptica incidente sobre o fotodetector.
+- Grandeza elétrica adquirida: tensão de saída do condicionador.
+- Grandeza digital: código ADC.
+- Resultado instrumental: índice relativo calculado pelo JSPlotly.
+   
+:::
+
+<!-- ::: {.callout-tip title="Uso de multímetro"}
+Meça a alimentação entre 5V e GND e a saída AO em relação ao GND, antes e depois de introduzir a sonda nas referências. Compare a leitura do multímetro com a média do painel. Não use a escala de corrente em paralelo com a saída.
+:::
+
+::: {.callout-tip title="Uso de osciloscópio"}
+Com o circuito alimentado por USB, conecte a referência da ponta ao GND comum e observe AO em acoplamento DC. Compare o nível contínuo, o ruído e o transitório quando a amostra é substituída. Utilize a configuração de atenuação correta e não conecte a garra de terra a um ponto de potencial diferente do GND.
+::: -->
+
+## Referências
+
+- DFRobot. [Gravity: Analog Turbidity Sensor, SEN0189](https://wiki.dfrobot.com/sen0189). Referência de um módulo semelhante, não identificação do exemplar.
+- US EPA. [Method 180.1: Determination of Turbidity by Nephelometry](https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P1017IZ4.TXT), 1993.

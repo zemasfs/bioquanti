@@ -1,0 +1,267 @@
+---
+title: "JSBlink: aquisição de dados com LED integrado" 
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O LED (*light-emitting diode*) é um diodo emissor de luz que pode ser acionado eletronicamente. Observamos facilmente quando ele acende, apaga ou pisca, mas a observação visual não fornece, por si só, um registro temporal para analisar seu comportamento.
+
+Neste experimento, construiremos uma série temporal dos estados comandados ao LED já integrado à placa Arduino, simplificando as conexões. Assim, não exige LED externo, resistor adicional, fios ou montagem de circuito em protoboard: basta conectar o Arduino ao computador por um cabo USB de dados.
+
+No Arduino Nano clássico e no Uno R3, o LED *built-in* é usualmente identificado por *L* e associado ao pino digital 13. Assim, o Arduino *controla* o LED e *informa* seu estado lógico pela comunicação serial. O JSPlotly será utilizado para visualizar e analisar os estados informados.
+O LED integrado possui o circuito necessário para sua operação na própria placa. O comando `LED_BUILTIN` identifica o pino correspondente sem que precisemos escrever diretamente o número `13` no código. Nesta atividade, os estados `HIGH` e `LOW` permitem observar a alternância visual, enquanto `Serial.println()` transmite os valores `1` e `0` ao computador.
+
+**Depois de explorar, você consegue:**
+
+- diferenciar controle de medição;
+- utilizar o LED integrado do Arduino sem montar um circuito externo;
+- interpretar estados digitais;
+- estimar período, frequência e ciclo de trabalho;
+- discutir os limites do registro temporal via comunicação serial;
+- conhecer e saber interpretar técnicas de PWM
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Estados digitais e periodicidade
+
+Uma saída digital pode assumir estados lógicos `HIGH` e `LOW`. No Arduino Uno R3 e no Nano clássico (placas de lógica de 5 V), `HIGH` corresponde nominalmente ao nível lógico alto de 5 V. Em outras placas, como algumas de lógica de 3,3 V, esse nível pode ser diferente. O estado comandado não é, por si só, uma medida da tensão nem da luz produzida.
+
+A frequência de um sinal periódico é o inverso do período:
+
+$$
+f=\frac{1}{T}.
+$${#eq-freq} 
+
+O *ciclo de trabalho* ($D$) é a porcentagem do período correspondente ao nível alto:
+
+$$
+D=\frac{t_{\mathrm{alto}}}{T}\times100\%.
+$${#eq-duty}
+
+No *sketch* deste capítulo, o LED permanece nominalmente 1000 ms ligado e 1000 ms desligado: $T=2\,\mathrm{s}$, $f=0{,}5\,\mathrm{Hz}$ e $D=50\%$.
+
+Portanto, a série transmitida representa o *estado lógico comandado* ao LED, e não a medição desse estado, ou seja: *controle não é medição*. Para medir sua intensidade luminosa, por exemplo, pode-se utilizar um fotossensor, assunto do capítulo seguinte.
+::: 
+ 
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%} 
+
+## Materiais 
+
+- Arduino Nano clássico (ATmega328P), utilizado como referência, ou outra placa compatível com LED integrado;
+- cabo USB de dados compatível com a placa;
+- computador com Arduino IDE instalada (desktop ou notebook);
+- navegador desktop com suporte à Web Serial, como Google Chrome, Firefox ou Microsoft Edge.
+
+*Observação:* não é necessário LED externo, resistor adicional nem protoboard. Na @fig-blink, a protoboard serve apenas de suporte físico à placa, sem integrar o circuito elétrico do experimento.
+
+
+## Preparação
+
+1. Conecte o Arduino ao computador usando um cabo USB capaz de transmitir dados.
+2. Abra a Arduino IDE e selecione a placa adequada (por exemplo, Arduino Nano) e a porta serial correspondente. Se necessário, confira o processador/*bootloader* utilizado pela sua versão de placa.
+3. Localize o LED integrado marcado com *L*. Ele será acionado pelo programa, sem qualquer conexão elétrica externa.
+4. Carregue o sketch abaixo para a placa.
+
+**Atenção:** caso a placa não seja reconhecida, confira o cabo USB, a porta selecionada e o driver USB-serial da placa. Não é preciso conectar componentes aos pinos para realizar esta experiência.
+
+## Sketch
+
+Partimos do exemplo *Blink* disponível na Arduino IDE (*File → Examples → 01.Basics → Blink*), acrescido de duas instruções `Serial.println()` para comunicar o estado comandado. No sketch abaixo, o LED permanece 1000 ms aceso e 1000 ms apagado. Os números `1` e `0` são enviados pela serial a *9600 baud*. 
+
+```{.cpp filename="jsblink.ino"}
+void setup() {
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.begin(9600);
+}
+
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  Serial.println(1);
+  delay(1000);
+
+  digitalWrite(LED_BUILTIN, LOW);
+  Serial.println(0);
+  delay(1000);
+}
+```
+
+Com o *sketch* carregado, observe o LED *L* piscando na própria placa. A @fig-blink mostra um Arduino Nano clássico colocado sobre uma protoboard apenas para apoio, sem conexões externas. 
+
+![Arduino Nano clássico conectado por USB, com LED integrado acionado pelo sketch Blink adaptado para transmissão serial. A protoboard é usada somente como suporte, sem ligações elétricas adicionais.](../figuras/jsblink/foto/blink.png){#fig-blink width="50%"}     
+ 
+:::
+
+::: {.callout-warning}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento 
+
+1. Conecte o Nano por USB e grave `jsblink.ino` na placa, sem circuito externo.
+2. Observe o LED e confira a alternância de estados.
+3. Abra o *Serial Monitor* da Arduino IDE, configure-o para **9600 baud** e observe a sequência de `1` e `0`, como na @fig-blink_monitor. *Baud* indica a taxa de símbolos por segundo na comunicação, não a frequência com que o LED alterna.
+
+![Monitor Serial da Arduino IDE exibindo a sequência de estados informados pelo *sketch* JSBlink](../figuras/jsblink/result/blink_monitor.jpg){#fig-blink_monitor}
+
+## JSPlotly
+
+Agora, utilize o *JSBlink* no JSPlotly para receber, pela comunicação USB/serial, os estados digitais transmitidos pelo Arduino. Não é necessário alterar ou acrescentar componentes ao circuito. Para isso:
+
+1. Feche a janela de *Serial Monitor* da IDE do Arduino (e até mesmo a própria IDE, se desejar).
+2. Abra um [JSPlotly padrão](../apps/JSPlotly2q_padrao.html) e substitua o *script* padrão do editor pelo [JSBlink](../apps/JSBlink.js).
+3. Execute o código no JSPlotly por meio de *add* e selecione a porta serial do Arduino quando o navegador solicitar autorização (@fig-blink_porta).
+
+*OBS:*
+1. Compatibilidade. A Web Serial requer navegador compatível e contexto seguro, como HTTPS ou `localhost`, além da autorização de acesso à porta. Feche o *Serial Monitor* e o *Serial Plotter* antes de conectar o JSPlotly, pois a porta serial não deve estar ocupada por outro programa.
+2. Caso não seja possível a conexão, tente as ações abaixo:
+   1. Desconecte e reconecte a placa Arduino;
+   2. Abra um CMD (Windows) ou Terminal (Linux) e digite:
+   "python3 -m http.server" ;
+   3. Carregue novamente o sketch;
+   4. Abrar o software no Chrome;
+   5. Conecte a porta do Arduino no software.
+
+
+
+![Conexão do JSBlink com porta serial.](../figuras/jsblink/result/blink_porta.jpg){#fig-blink_porta}
+
+1. O JSBlink passa a apresentar os estados recebidos pela porta serial, como ilustrado na @fig-JSBlink.
+
+![JSBlink em ação !](../figuras/jsblink/result/JSBlink.jpg){#fig-JSBlink} 
+
+
+Como alternativa, a própria Arduino IDE permite observar a sequência em um gráfico por meio do *Serial Plotter* (@fig-blink_plotter). Desconecte o JSPlotly antes de abri-lo.
+
+![Tela da IDE Arduino apresentando os dados pelo *Serial Plotter*.](../figuras/jsblink/result/blink_plotter.jpg){#fig-blink_plotter}  
+
+Na Arduino IDE, o *Serial Monitor* e o *Serial Plotter* são ferramentas distintas de inspeção. Com o JSPlotly, podemos reunir indicador numérico e gráfico temporal na mesma interface. Para isso:
+
+1. Desconecte a porta serial no painel anterior e recarregue a página do JSPlotly, caso necessário.
+2. Carregue agora o *script* [JSBlink2](../apps/JSBlink3.js) no editor e execute-o por *add*.
+3. Conecte a porta serial como antes e observe o estado numérico e o gráfico apresentados simultaneamente (@fig-JSBlink2). 
+
+![Dados e gráfico em tempo real na aquisição do sketch Blink com JSBlink2.](../figuras/jsblink/result/JSBlink3.jpg){#fig-JSBlink2}  
+
+  
+## Interpretação
+
+Para os valores do sketch deste capítulo, o tempo nominal ligado é de 1,0 s e o desligado também é de 1,0 s. Assim, o período nominal é de *2,0 s*, a frequência é de *0,5 Hz* e o ciclo de trabalho é de *50%*. Compare essas previsões com os registros exibidos no gráfico. Como o programa transmite um valor na mudança de estado e não amostra continuamente o pino, o intervalo entre registros consecutivos é nominalmente de 1,0 s; a alternância completa dura 2,0 s.
+
+*Importante:* o gráfico é construído a partir da chegada dos valores `0` e `1` ao navegador. Ele não mede diretamente a tensão no pino, a corrente no LED nem sua intensidade luminosa. O gráfico também pode apresentar pequenas diferenças temporais devido à comunicação serial, ao agendamento de tarefas pelo computador e ao processamento dos dados. O LED pode continuar piscando mesmo se a página não estiver conectada.
+:::
+
+::: {.callout-tip}
+## SUGESTÃO ![](../figuras/icons/fruto_bg.png){width=7%}
+
+Para melhor aproveitamento dos conceitos abordados nesse capítulo, experimente alterar os códigos na IDE Arduino antes de carregar o *sketch*, como segue:
+
+1. *Frequência:* altere ambos os `delay(1000)` para `delay(500)`. Antes de executar, preveja o período e a frequência e depois confira-os no gráfico.
+
+2. *Ciclo de trabalho:* experimente `delay(300)` para o estado ligado e `delay(1000)` para o desligado. Calcule o período, a frequência e o ciclo de trabalho nominais.
+
+3. *Reprodutibilidade:* observe três sequências de aproximadamente dez segundos e compare a regularidade temporal dos registros.
+
+4. *Programação:* produza um período nominal de 1 s com ciclo de trabalho de 25% na IDE Arduino (250 ms ligado e 750 ms desligado). O que muda visualmente no gráfico?
+:::
+
+::: {.callout-note}
+# APROFUNDANDO... ![](../figuras/icons/semente_bg.png){width=7%} 
+
+Essa seção tem o intuito de auxiliar na compreensão dos fenômenos abordados em cada capítulo, mediante questionamentos e soluções diretamente aplicáveis a objetos interativos de JSPlotly, quer  por `prototipagem`, quer por `simulação`. Essa estratégia foi elaborada para que você compreenda melhor os aspectos envolvidos em nos protótipos, como também em *eletrônica, instrumentação científica e análise de dados.
+
+## Modulação por largura de pulso - PWM
+
+No sketch para Arduino acima, o JSBlink interfaceado permite que se visualize uma `onda quadrada`, como representado na @fig-JSBlink2. Apesar de consistir de uma *onda*, não há propriamente uma função matemática que a defina. Na verdade até há, mas está além do escopo desse capítulo (mas não desse livro, he, he) - *Transformada e Fourier*. 
+
+Nesse caso, pode-se reproduzir a onda quadrada atribuindo-lhe valores de largura para o pulso em que se acende o LED. Não à toa, isso é denominado por `Modulação por Largura de Pulso` em eletrônica; do inglês, *PWM (Pulse Width Modulation)*. O que se observa na prática é a largura do pulso, expressa matematicamente pelo Ciclo de Trabalho (*Duty Cycle*), como visto na @eq-duty.
+
+Nesse caso, o que ocorre quando alteramos os tempos de ligado e desligado para o LED, já que no sketch eles são iguais, 1000 ms (ou 1 s) ?
+
+Que tal um simulador de PWM para auxiliar a sedimentar melhor essa questão ? A @fig-blink_PWM apresenta um simulador dessa natureza. Para utilizá-lo, basta abrir um JSPlotly, deletar o código no botão "delete" ou recarregar a página do navegador, e carregá-lo com o script [JSPWM-Sim](../apps/blink_PWM.js).
+
+
+![JSPWM-Sim: um simulador de PWM para JSPlotly. Altere valores nos sliders e observe o resultado.](../figuras/jsblink/result/blink_PWM.jpg){#fig-blink_PWM} 
+
+ 
+Para utilizar o simulador, basta alterar os valores para *tempo ligado* e/ou *tempo desligado*, e observe os resultados para *frequência* (e *período* associado), *ciclo de trabalho*, e *tensão média*.
+
+### Tensão média de um sinal PWM
+
+Em um sinal digital, a tensão alterna entre dois níveis: alto (`HIGH`) e baixo (`LOW`). Embora a tensão não assuma valores intermediários durante essa alternância, é possível calcular sua tensão média ao longo de um período completo.
+
+Essa média corresponde à soma das tensões ponderadas pelos respectivos tempos de duração:
+
+$$
+V_{\mathrm{média}} =
+\frac{
+V_{\mathrm{HIGH}}\,t_{\mathrm{ON}} +
+V_{\mathrm{LOW}}\,t_{\mathrm{OFF}}
+}{
+t_{\mathrm{ON}} + t_{\mathrm{OFF}}
+}
+$${#eq-tm1}
+
+Como, no Arduino Uno, o nível `LOW` corresponde aproximadamente a 0 V e o nível `HIGH` a 5 V, a expressão pode ser simplificada:
+
+$$
+V_{\mathrm{média}} =
+V_{\mathrm{HIGH}}
+\frac{t_{\mathrm{ON}}}{t_{\mathrm{ON}}+t_{\mathrm{OFF}}}
+$${#eq-tm2}
+
+A razão entre o tempo ligado e o período total é denominada **ciclo de trabalho** (*duty cycle*, $D$). Assim:
+
+$$
+{V_{\mathrm{média}} = V_{\mathrm{HIGH}}\,D}
+$${#eq-tm3}
+
+No experimento JSBlink, o LED permanece ligado durante 300 ms e desligado durante 1000 ms. Portanto:
+
+$$
+D = \frac{300}{300+1000} = 0{,}2308
+$${#eq-tm4}
+
+A tensão média será:
+
+$$
+V_{\mathrm{média}} = 5 \times 0{,}2308
+\approx 1{,}15\ \mathrm{V}
+$${#eq-tm5}
+
+*Obs:* isso não significa que o Arduino esteja fornecendo continuamente 1,15 V. O pino alterna entre aproximadamente 5 V e 0 V, e o valor de 1,15 V representa apenas a média temporal do sinal. 
+
+
+## Medindo a tensão média
+
+A tensão média de um sinal PWM é calculada considerando quanto tempo o sinal permanece em nível alto (HIGH) e em nível baixo (LOW) durante um período completo.
+
+A *tensão média* é particularmente interessante em prototipagem, e muito utilizada quando não se tem um conversor digital-analógico (DAC), como é o caso das placas R3 de Arduino. Nesse caso, alguns pinos digitais nos modelos R3 de Arduino Uno e Nano, como 3, 5, 6, 9, 10 e 11, permitem aplicar PWM para que se obtenha um valor de tensão média na saída de um circuito.
+
+Ou seja, o Arduino R3 *"engana"* a aplicação de uma tensão sobre componentes de um circuito, como motores e LEDs, oferencendo uma tensão média obtida pela média de tempo que o pino fica ligado (5V) e desligado (0V).
+
+:::
+
+::: {.callout-important title="Uso de multímetro"} 
+
+Medidas de tensão são obtidas com um voltímetro, função existente num **multímetro** (voltímetro - tensão, amperímetro - corrente, omímetro - resistência). 
+
+Com `delay(1000)` apresentado no sketch original, a leitura não se dará de modo estavel, pois o multímetro pode alternar entre valores próximos de 0 e 5 V ou mostrar valores intermediários variáveis, dependendo da velocidade de atualização do instrumento. Dessa forma, para se obter um valor estável na medida, faça:
+
+1. Modifique o tempo de LED aceso e desligado para `delay(10)`;
+2. Selecione o multímetro para leitura de tensão (V) na escala DC (corrente contínua);
+3. Encoste a ponta preta no GND do Arduino e a ponta vermelha no pino D13 (PWM). Você pode adaptar também um suporte para as pontas de prova (@fig-pwm_multim).
+
+A leitura obtida deverá aproximar-se da representada na @fig-pwm_multim.
+
+
+
+![Medida de tensão obtida no Arduino com PWM gerado por onda quadrada de 50 Hz (período de 20 ms; delay(10)) e ciclo de trabalho de 50%. ](../figuras/jsblink/foto/pwm_multim.jpeg){#fig-pwm_multim width="50%"}   
+ 
+De fato, com um `delay(10)` obtém-se uma onda quadrada de aproximadamente 50 Hz, com ciclo de trabalho de 50%. Muitos multímetros digitais, na escala DC, apresentarão uma leitura mais próxima e estável de 2,5 V, embora isso dependa do instrumento.
+
+:::
+
+

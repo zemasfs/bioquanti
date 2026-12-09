@@ -1,0 +1,202 @@
+---
+title: "JSMotion: aceleração e inclinação com MPU6050"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+Depois dos estados digitais do JSBlink, da leitura analógica do JSLDR e do tempo de voo do JSDist, o *JSMotion* introduz um sensor inercial: o *MPU6050*, que combina um acelerômetro e um giroscópio de três eixos. O Arduino recebe dados pelo barramento I²C e o JSPlotly apresenta a evolução da aceleração e da inclinação.
+
+**Depois de explorar, você consegue:**
+
+- distinguir aceleração, velocidade angular e inclinação;
+- identificar os eixos X, Y e Z e a contribuição da gravidade;
+- explicar o papel de SDA e SCL na comunicação I²C;
+- acompanhar aceleração e ângulos em tempo real;
+- reconhecer as limitações de estimar inclinação durante movimentos rápidos;
+- observar sinais digitais com um osciloscópio.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## O que mede o MPU6050 ?
+
+O acelerômetro mede *força específica* (aceleração própria), expressa aqui em múltiplos de $g$, com $g\approx9,81\ \mathrm{m\,s^{-2}}$. Um módulo imóvel, com a face paralela à mesa, pode indicar aproximadamente $a_x=0$, $a_y=0$ e $a_z=+1\,g$, dependendo da orientação dos eixos. Nesse caso, a leitura está relacionada à força de sustentação que se opõe à gravidade, não que o módulo esteja subindo. 
+
+O giroscópio mede velocidades angulares $\omega_x$, $\omega_y$ e $\omega_z$, em graus por segundo ($^\circ/\mathrm{s}$). A orientação pode ser estimada a partir da direção da gravidade quando não há aceleração linear significativa.
+
+Para o acelerômetro configurado em $\pm2\,g$, cada unidade de $g$ corresponde a aproximadamente 16384 contagens digitais:
+
+$$
+a_i\,(g)=\frac{A_{i,\mathrm{bruto}}}{16384}.
+$$
+
+Uma estimativa dos ângulos de inclinação (*roll* e *pitch*) é:
+
+$$
+\phi=\operatorname{atan2}\!\left(a_y,\sqrt{a_x^2+a_z^2}\right)\frac{180}{\pi},
+$$
+
+$$
+\theta=\operatorname{atan2}\!\left(-a_x,\sqrt{a_y^2+a_z^2}\right)\frac{180}{\pi}.
+$$
+
+Esses ângulos dependem da orientação física do módulo e de sua convenção de eixos. A rotação em torno da direção da gravidade (*yaw*) *não pode ser determinada apenas pelo acelerômetro*. Durante acelerações bruscas, as estimativas de inclinação ficam temporariamente distorcidas.
+
+## Como os dados chegam ao Arduino?
+
+Diferentemente de um sensor com saída analógica, o MPU6050 fornece medidas digitais por *I²C*, um barramento que usa SDA (dados) e SCL (clock). O Arduino consulta registradores internos do sensor e recebe sequências de bytes. O endereço I²C habitual é `0x68` quando `AD0` está em nível baixo.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico (5 V) ou Uno R3;
+- módulo MPU6050 em placa breakout (por exemplo, GY-521);
+- protoboard, jumpers e cabo USB de dados;
+- computador com Arduino IDE e navegador compatível com Web Serial;
+- opcional: osciloscópio com ponta de prova e referência GND.
+
+## Ligações elétricas
+
+| MPU6050 (módulo GY-521) | Arduino Nano | Função |
+|:--|:--|:--|
+| `VCC` | `3V3`* | Alimentação |
+| `GND` | `GND` | Terra comum |
+| `SDA` | `A4` | Dados I²C |
+| `SCL` | `A5` | Clock I²C |
+
+* **Atenção:** o chip MPU6050 opera em baixa tensão e suas entradas não são tolerantes a 5 V. A alimentação e os níveis lógicos permitidos dependem da placa breakout. Alguns módulos GY521 possuem regulador e resistores de pull-up, mas isso *não garante* compatibilidade de níveis I²C com um Nano de 5 V. Confira o esquema e as tensões reais do módulo; quando necessário, use um conversor bidirecional de nível lógico para SDA/SCL. A ligação direta só é adequada quando a compatibilidade elétrica estiver confirmada. `AD0` deve permanecer em nível baixo para endereço `0x68`.
+
+
+![Esquema de montagem para o protótipo com módulo de acelerômetro/giroscópio.](../figuras/jsmotion/circuit/jsmotion_circ.png){#fig-jsmotion width="85%"}  
+
+## Sketch
+
+O exemplo usa apenas a biblioteca `Wire`, incluída na Arduino IDE. O Nano lê os três eixos de aceleração e transmite uma linha CSV a cada 100 ms, a *115200 baud*. Os ângulos são calculados a partir da aceleração; não se aplica fusão com o giroscópio nesta versão introdutória.
+
+```{.cpp filename="jsmotion.ino"}
+#include <Wire.h>
+#include <math.h>
+
+const uint8_t MPU = 0x68;
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  Wire.beginTransmission(MPU);
+  Wire.write(0x6B);        // PWR_MGMT_1
+  Wire.write(0);           // Acorda o MPU6050
+  if (Wire.endTransmission() != 0) {
+    Serial.println("ERRO: MPU6050 nao encontrado");
+    while (true) delay(1000);
+  }
+  Wire.beginTransmission(MPU);
+  Wire.write(0x1C);        // ACCEL_CONFIG
+  Wire.write(0);           // +/- 2 g
+  Wire.endTransmission();
+  Serial.println("ms,ax_g,ay_g,az_g,roll_deg,pitch_deg");
+}
+
+void loop() {
+  Wire.beginTransmission(MPU);
+  Wire.write(0x3B);        // ACCEL_XOUT_H
+  if (Wire.endTransmission(false) != 0) {
+    delay(100); return;
+  }
+  if (Wire.requestFrom(MPU, (uint8_t)6, (uint8_t)true) != 6) {
+    delay(100); return;
+  }
+  int16_t rx = (int16_t)((Wire.read() << 8) | Wire.read());
+  int16_t ry = (int16_t)((Wire.read() << 8) | Wire.read());
+  int16_t rz = (int16_t)((Wire.read() << 8) | Wire.read());
+  float ax = rx / 16384.0f;
+  float ay = ry / 16384.0f;
+  float az = rz / 16384.0f;
+  float roll = atan2(ay, sqrt(ax*ax + az*az)) * 180.0f / PI;
+  float pitch = atan2(-ax, sqrt(ay*ay + az*az)) * 180.0f / PI;
+  Serial.print(millis()); Serial.print(',');
+  Serial.print(ax, 3); Serial.print(',');
+  Serial.print(ay, 3); Serial.print(',');
+  Serial.print(az, 3); Serial.print(',');
+  Serial.print(roll, 1); Serial.print(',');
+  Serial.println(pitch, 1);
+  delay(100);
+}
+```
+
+O formato de saída é `ms,ax_g,ay_g,az_g,roll_deg,pitch_deg`. O cabeçalho pode ser ignorado pelo painel. Em uma implementação posterior, também será possível adquirir os três eixos do giroscópio.
+
+![Arduino nano em operação com sensor inercial MPU6050 para acelerômetro e  giroscópio de três eixos.](../figuras/jsmotion/foto/jsmotion_foto.jpeg){#fig-jsmotion_foto width="65%"}
+
+:::
+
+::: {.callout-warning}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento
+
+1. Com o Arduino desligado, monte o circuito e confira especialmente a compatibilidade dos níveis lógicos I²C.
+2. Carregue `jsmotion.ino` e abra o Monitor Serial em *115200 baud*.
+3. Mantenha o sensor imóvel, horizontalmente. Registre os valores de $a_x$, $a_y$, $a_z$ e a inclinação estimada.
+4. Feche o Monitor Serial. Abra o [JSPlotly padrão](../apps/JSPlotly2q_padrao.html), carregue o script [JSMotion](../apps/JSMotion.js) no editor Ace e conecte à porta serial. 
+5. Incline o módulo lentamente em torno de cada eixo e observe as curvas de aceleração e os ângulos calculados (@fig-jsmotion_foto).
+6. Deixe o módulo imóvel em uma nova posição inclinada e compare a estabilidade da leitura com o movimento anterior.
+7. Agite-o suavemente, sem desconectar os fios. Observe por que os ângulos calculados pelo acelerômetro deixam de representar apenas a inclinação.
+8. Retorne o sensor à posição inicial e compare as leituras.
+
+![JSMotion em operação ! Note as variações obtidas nos eixos, a partir de movimentos executados com o protótipo com sensor MPU6050 na protoboard.](../figuras/jsmotion/result/jsmotion.jpg){#fig-jsmotion} 
+
+
+## Interpretação
+
+Os gráficos $a_x(t)$, $a_y(t)$ e $a_z(t)$ mostram as componentes de aceleração específica. Os gráficos $\phi(t)$ e $\theta(t)$ mostram ângulos *estimados*. Quando o sensor gira lentamente, a componente de gravidade é redistribuída entre os eixos; quando é acelerado linearmente, o acelerômetro também responde a esse movimento.
+:::
+
+::: {.callout-tip}
+# SUGESTÃO ![](../figuras/icons/fruto_bg.png){width=7%}
+
+1. Compare a norma $\sqrt{a_x^2+a_y^2+a_z^2}$ com $1\,g$ em diferentes orientações estáticas.
+2. Incline o módulo aproximadamente 30°, 45° e 60° com auxílio de um transferidor e compare com o ângulo indicado.
+3. Investigue se uma rotação sobre o eixo vertical, mantendo o sensor horizontal, pode ser percebida pelo acelerômetro.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO... ![](../figuras/icons/semente_bg.png){width=7%}
+
+## Por que a inclinação oscila durante o movimento?
+
+O acelerômetro não separa automaticamente o efeito da gravidade daquele produzido por acelerações lineares. Por isso, a estimativa de ângulo baseada apenas em suas três componentes é mais confiável quando o sensor está parado ou se move lentamente. O giroscópio permite acompanhar rotações rápidas, mas a integração de sua velocidade angular acumula deriva. Uma evolução possível do JSMotion é combinar ambas as fontes com um *filtro complementar*.
+
+## Multímetro ou osciloscópio?
+
+O multímetro é útil para conferir alimentação e tensões médias, mas não permite acompanhar adequadamente os bits de comunicação I²C. O osciloscópio é mais informativo para visualizar a atividade de SDA e SCL. Não obstante, nenhum dos dois substitui o JSPlotly na apresentação das grandezas físicas medidas. 
+:::
+
+::: {.callout-important title="Usando um osciloscópio"}
+
+O MPU6050 envia suas medidas em sequências de bits sincronizadas pelo clock do barramento I²C. O osciloscópio permite verificar essa comunicação, mas não medir diretamente a aceleração em volts.
+
+**Procedimento:**
+
+1. Com o circuito alimentado e funcionando, conecte a referência da ponta ao `GND` e a ponta ao `SCL` (A5 do Nano). Nunca conecte a garra de terra ao `VCC` ou ao `SDA`.
+2. Utilize acoplamento DC, escala vertical compatível com a tensão lógica verificada (por exemplo, 1 V/div para sinais de 3,3 V) e base de tempo inicial de 10 a 50 µs/div. Ajuste o disparo para capturar uma transação.
+3. Observe os pulsos de clock durante as leituras do sensor. A frequência real depende da configuração do barramento e da biblioteca `Wire`.
+4. Transfira a ponta para `SDA` (A4) e observe as mudanças de nível que representam dados. Com dois canais, observe `SCL` e `SDA` simultaneamente.
+5. Incline o módulo lentamente e compare as mudanças nos valores recebidos pelo JSPlotly. A forma geral do clock permanece determinada pelo barramento, não pela aceleração.
+
+**Segurança elétrica:** em osciloscópios de bancada com terra de proteção, a garra de referência pode estar ligada ao terra da rede. Faça as conexões somente com o circuito de baixa tensão e terra comum devidamente identificados. Um osciloscópio portátil de canal único, como o DSO-152, permite observar uma linha de cada vez, sem decodificar sozinho o protocolo I²C.
+
+
+A @fig-jsmotion_oscilo1 apresenta o sinal obtido para a saída SCL utilizando um osciloscópio portátil de baixo custo (Fnirsi DSO-152) em comparação com um osciloscópio de bancada (Minipa MVB-DSO). 
+
+![Comparação dos pulsos de clock no pino SCL para o protótipo. Observe a comparação entre os dois equipamentos, um portátil e de baixo custo (Fnirsi DSO-152), e outro de bancada (Minipa MVB-DSO).](../figuras/jsmotion/foto/jsmotion_oscilo1.jpeg){#fig-jsmotion_oscilo1 width="55%"}     
+
+Por sua vez, a @fig-jsmotion_oscilo2chan mostra os pulsos de clock obtidos com um osciloscópio de 2 canais (Minipa MVB-DSO) para as saídas SCL (azul) e SDA (amarelo).
+
+![Comparação dos pulsos de clock no pino SCL (azul) e SDA (amarelo) com osciloscópio de 2 canais (Minipa MVB-DSO).](../figuras/jsmotion/foto/jsmotion_oscilo2chan.jpeg){#fig-jsmotion_oscilo2chan width="55%"}  
+
+:::

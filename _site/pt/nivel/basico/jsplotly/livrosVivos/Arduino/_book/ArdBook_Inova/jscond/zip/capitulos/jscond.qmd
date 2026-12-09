@@ -1,0 +1,388 @@
+---
+title: "JSCond: condutivimetria e sólidos dissolvidos em solução"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+**JSCond** reúne uma célula de dois eletrodos, um módulo TDS, um Arduino Nano e um painel JSPlotly para investigar o transporte de carga em soluções aquosas. Diferentemente do JSPlink, que registra eventos de comando, o JSCond recebe um sinal elétrico associado a uma propriedade da amostra. A célula interage com a solução; o módulo fornece a excitação elétrica e condiciona a resposta; o Nano digitaliza a tensão; o painel registra, filtra e permite calibrar o sinal (@fig-jscond-fluxo).
+
+![Cadeia de medição do JSCond. A excitação alternada é gerada pelo módulo, não pelo Arduino.](../figuras/jscond/circuit/jscond_fluxo.png){#fig-jscond-fluxo width="100%"}
+
+A montagem permite discutir tanto a condutividade elétrica quanto as limitações da estimativa de sólidos totais dissolvidos (*total dissolved solids*, TDS), relacionando eletrônica, eletroquímica e metrologia.
+
+**Depois de explorar, você consegue:**
+
+- distinguir resistência, condutância, condutividade e constante de célula;
+- explicar o transporte de carga por íons e a função da excitação alternada;
+- distinguir TDS gravimétrico de TDS estimado por condutividade;
+- relacionar a tensão analógica, os códigos ADC e a calibração química;
+- interpretar uma ponte de Wheatstone como princípio clássico de medição de resistência;
+- comparar sinais brutos e filtrados e avaliar repetibilidade e sensibilidade;
+- medir a frequência de excitação do módulo com um osciloscópio.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Transporte de carga em solução
+
+Em um condutor metálico, os portadores de carga são predominantemente elétrons. Em uma solução eletrolítica, a corrente decorre do movimento de cátions e ânions sob a ação de um campo elétrico. A concentração, a carga, a mobilidade dos íons, a temperatura e as interações entre espécies influenciam a resposta.
+
+Em uma aproximação de solução diluída, a condutividade pode ser expressa pela contribuição das espécies iônicas:
+
+$$
+\kappa=F\sum_i |z_i|u_i c_i.
+$${#eq-jscond-ions}
+
+Nessa expressão, $F$ é a constante de Faraday (C/mol), $z_i$ é o número de carga, $u_i$ é a magnitude da mobilidade elétrica (m²/(V·s)) e $c_i$ é a concentração em mol/m³. A condutividade resulta em S/m. A equação mostra por que soluções com a mesma concentração em massa podem apresentar respostas distintas.
+
+## Resistência, condutância e condutividade
+
+Em condições ôhmicas, a resistência elétrica da solução $R_s$ e a condutância $G$ são definidas por:
+
+$$
+R_s=\frac{U}{I},\qquad G=\frac{1}{R_s}=\frac{I}{U}.
+$${#eq-jscond-condutancia}
+
+A resistência é expressa em ohms ($\Omega$) e a condutância em siemens (S). Para excitação alternada, as razões de amplitudes ou valores eficazes representam a resistência somente quando a resposta é predominantemente resistiva; na presença de componentes reativas, devem-se considerar impedância e fase.
+
+Para dois eletrodos planos de área $A$, separados por distância $\ell$, com campo uniforme:
+
+$$
+K_{\mathrm{cel}}=\frac{\ell}{A},\qquad R_s=\rho\frac{\ell}{A}.
+$${#eq-jscond-celula}
+
+A constante de célula $K_{\mathrm{cel}}$ tem unidade m⁻¹ ou cm⁻¹, e $\rho$ é a resistividade em $\Omega$·m. Como $\kappa=1/\rho$:
+
+$$
+\boxed{\kappa=K_{\mathrm{cel}}G=\frac{K_{\mathrm{cel}}}{R_s}}.
+$${#eq-jscond-kappa}
+
+A condutividade é uma propriedade intensiva da solução em condições especificadas, enquanto a condutância também depende da geometria da célula. Em sondas reais, o campo não é uniforme; por isso a constante efetiva é determinada com solução de referência de condutividade conhecida, na temperatura de trabalho:
+
+$$
+K_{\mathrm{cel}}=\kappa_{\mathrm{ref}}R_{s,\mathrm{ref}}=\frac{\kappa_{\mathrm{ref}}}{G_{\mathrm{ref}}}.
+$${#eq-jscond-kcal}
+
+Por exemplo, uma célula de constante 1,00 cm⁻¹ e resistência de solução de 1000 $\Omega$ apresenta $G=1$ mS e $\kappa=1$ mS/cm (1000 µS/cm). Trata-se de exemplo teórico, não da determinação da constante da sonda deste protótipo. No JSCond, AO não fornece diretamente $R_s$ ou $G$; a calibração do conjunto pode ser realizada diretamente contra padrões de condutividade, sem conhecer separadamente a constante de célula.
+
+## Excitação alternada e impedância
+
+A aplicação de tensão contínua pode provocar polarização dos eletrodos, alterações da composição local e reações eletroquímicas. A excitação alternada reduz esses efeitos, embora não os elimine necessariamente. Para uma representação senoidal:
+
+$$
+u(t)=U_p\sin(2\pi ft),\qquad f=\frac{1}{T}.
+$${#eq-jscond-ac}
+
+$U_p$ é a amplitude, $T$ o período e $f$ a frequência. O módulo pode empregar uma forma de onda não senoidal: o ensaio de osciloscópio permitirá verificar a forma e a frequência reais. Em uma descrição mais geral, a impedância complexa é dada por:
+
+$$
+Z(\omega)=\frac{\widetilde U}{\widetilde I},\qquad \omega=2\pi f.
+$${#eq-jscond-impedancia}
+
+A interface eletrodo–solução pode apresentar capacitância de dupla camada, transferência de carga e outros efeitos dependentes da frequência. Assim, $|Z|$ não deve ser identificado automaticamente com $R_s$. O JSCond não mede fase nem realiza espectroscopia de impedância: o módulo entrega uma tensão analógica condicionada, relacionada à resposta da célula.
+
+## Da ponte de Wheatstone ao módulo TDS
+
+A ponte de Wheatstone é um arranjo clássico para determinar uma resistência desconhecida. Na @fig-jscond-ponte, $R_1$ e $R_2$ compõem o ramo esquerdo e $R_3$ e $R_s$ o ramo direito. A fonte alimenta os vértices superior e inferior e o detector compara os pontos médios.
+
+![Ponte resistiva ideal para ensino de condutivimetria. Em uma ponte CA real, a compensação de componentes reativas pode ser necessária. Não representa o circuito interno do módulo TDS.](../figuras/jscond/circuit/jscond_ponte.png){#fig-jscond-ponte width="70%"}
+
+Para uma fonte ideal de amplitude $U_e$, a diferença de potencial entre os pontos médios, em regime puramente resistivo, é:
+
+$$
+U_d=U_e\left(\frac{R_2}{R_1+R_2}-\frac{R_s}{R_3+R_s}\right).
+$${#eq-jscond-ponte}
+
+No equilíbrio ($U_d=0$):
+
+$$
+R_s=\frac{R_2R_3}{R_1},\qquad \kappa=\frac{K_{\mathrm{cel}}R_1}{R_2R_3}.
+$${#eq-jscond-equilibrio}
+
+Em uma implementação eletrônica alternativa, a razão $q=R_s/(R_3+R_s)$ poderia ser obtida por detecção síncrona da tensão alternada no ramo direito. Nesse modelo ideal:
+
+$$
+R_s=R_3\frac{q}{1-q},\qquad G=\frac{1-q}{R_3q}.
+$${#eq-jscond-divisor}
+
+Essas relações esclarecem como uma resistência pode ser inferida de uma tensão. Pontes CA, como a ponte de Jones, foram empregadas em medições de condutividade de alta exatidão. Entretanto, não foi confirmado que o módulo utilizado no JSCond implemente uma ponte de Wheatstone. Não aplique a @eq-jscond-divisor diretamente ao pino AO: sua função de transferência não é necessariamente a de um divisor resistivo. No protótipo, o módulo é responsável pela excitação e pelo condicionamento, e o Nano recebe a saída analógica já processada.
+
+## TDS: o que efetivamente se mede?
+
+TDS é uma medida da quantidade de material dissolvido, definida operacionalmente pelo método empregado. Em uma determinação gravimétrica, filtra-se a amostra segundo o método, evapora-se uma alíquota do filtrado e seca-se o resíduo sob condições especificadas. Para massa de resíduo $m_r$ em mg (corrigida pelo branco quando aplicável) e volume $V_a$ em L:
+
+$$
+c_{\mathrm{TDS}}=\frac{m_r}{V_a}.
+$${#eq-jscond-grav}
+
+O resultado é expresso em mg/L. ppm em massa corresponde a mg/kg; em soluções aquosas diluídas, com densidade próxima de 1 kg/L, os valores numéricos em mg/L e ppm são aproximadamente iguais.
+
+O chamado *TDS Meter* não pesa os sólidos. Ele utiliza a resposta elétrica da solução para estimar TDS. Solutos iônicos, como NaCl, tendem a aumentar a condutividade. Solutos moleculares pouco ionizados, como a sacarose, podem aumentar a massa de sólidos dissolvidos sem aumento proporcional da condutividade. A técnica não identifica seletivamente os íons nem demonstra, por si só, potabilidade.
+
+Uma conversão empírica frequente é:
+
+$$
+c_{\mathrm{TDS,est}}=\beta\kappa_{25}.
+$${#eq-jscond-tds}
+
+Quando $\kappa_{25}$ é dado em µS/cm e TDS em mg/L, $\beta$ tem unidade (mg/L)/(µS/cm). Seu valor depende da composição e da convenção de calibração; 0,5 é um exemplo, não uma constante universal. A 25 °C, uma solução de 1413 µS/cm corresponderia, nessa convenção, a cerca de 707 mg/L estimados.
+
+A temperatura também afeta a mobilidade iônica. Uma aproximação local de compensação é:
+
+$$
+\kappa_{25}\approx\frac{\kappa_{\theta}}{1+\alpha(\theta-25\,^{\circ}\mathrm C)}.
+$${#eq-jscond-temp}
+
+$\alpha$ é o coeficiente térmico em °C⁻¹, dependente da solução. Um valor ilustrativo é 0,02 °C⁻¹. A montagem atual não possui termômetro integrado nem compensação automática; registre a temperatura por instrumento externo ou mantenha-a aproximadamente constante.
+
+## Conversão analógico-digital e calibração
+
+O Nano clássico dispõe de ADC de 10 bits. A conversão de código $N$ em tensão utilizada no sketch é uma aproximação por ajuste dos extremos:
+
+$$
+U_{AO}\approx\frac{N}{1023}V_{\mathrm{ref}},\quad 0\leq N\leq1023.
+$${#eq-jscond-adc}
+
+O passo nominal de quantização é $V_{\mathrm{ref}}/1024$, aproximadamente 4,88 mV para 5 V. A média de várias conversões pode produzir código fracionário, mas não garante aumento equivalente de resolução efetiva ou exatidão. A referência real deve ser verificada.
+
+O script CBIE2026 fornecido com este capítulo implementa a função `ppmTDS(adc)` com dois coeficientes instrumentais:
+
+$$
+y=a_iN+b_i.
+$${#eq-jscond-instrumental}
+
+Na versão fornecida, $a_i=1$ e $b_i=0$. Portanto, $y=N$: a indicação rotulada como ppm ainda é um código ADC médio, não TDS calibrado. Use preferencialmente a visualização **ADC bruto** ou **Tensão (V)**. O script não calcula explicitamente condutividade, constante de célula ou compensação térmica. O Nano também não realiza essas conversões no sketch a seguir.
+
+Para determinar condutividade diretamente, pode-se calibrar a resposta com padrões de $\kappa$ conhecido; para estimar TDS, use padrões ou uma relação validada para a matriz. Em uma faixa aproximadamente linear, a estrutura de regressão já presente no painel permite ajustar a resposta $y$ em função de um valor de referência $x$:
+
+$$
+y=ax+b,\qquad \widehat{x}=\frac{y-b}{a}.
+$${#eq-jscond-cal}
+
+Se $x$ representa condutividade em µS/cm e $y=N$, a inclinação tem unidade ADC/(µS/cm); se $x$ é concentração de NaCl em g/L, a inclinação tem unidade ADC/(g/L). Não se deve confundir a sensibilidade dessa curva com a constante de célula. Utilize o campo de unidade do painel para indicar a grandeza calibrada e interprete o rótulo original `TDS medido (ppm)` como resposta ADC nesta versão. A relação linear é válida somente na faixa experimental avaliada; examine resíduos e padrões independentes antes de empregar a inversão.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico (ATmega328P), protoboard, cabo USB de dados e jumpers;
+- módulo analógico TDS com sonda de dois eletrodos;
+- recipientes, água deionizada, água de torneira e soluções de referência; NaCl e sacarose para comparação;
+- Arduino IDE, JSPlotly e navegador compatível com Web Serial;
+- opcionalmente, multímetro, termômetro e osciloscópio portátil DSO-152.
+
+## Ligações elétricas
+
+| Arduino Nano | Módulo TDS | Função |
+|:--|:--|:--|
+| 5V | VCC | Alimentação, se compatível com o módulo |
+| GND | GND | Referência comum |
+| A0 | AO | Tensão analógica condicionada |
+| USB | — | Alimentação e comunicação serial |
+| — | Conector da sonda | Excitação e resposta da célula |
+
+![Esquema de ligação do JSCond. Confira a ordem física dos pinos nas marcações do seu módulo; o desenho é funcional.](../figuras/jscond/circuit/jscond_circ.png){#fig-jscond-circ width="95%"}
+
+![Arduino Nano na protoboard durante a investigação experimental do JSCond. O módulo e a sonda não estão enquadrados nesta fotografia.](../figuras/jscond/fotos/jscond_nano.jpeg){#fig-jscond-nano width="45%"}
+
+## Sketch
+
+O sketch proposto para o Nano preserva o protocolo do painel original: 115200 baud, média de 16 conversões e envio a cada aproximadamente 250 ms. A linha `TDSRAW:459.9,V:2.2478` exemplifica o formato esperado (valores ilustrativos). Ajuste `VREF` conforme a alimentação/referência efetivamente medida.
+
+```{.cpp filename="JSCond.ino"}
+// ArdBook | JSCond | Arduino Nano ATmega328P
+const byte PINO_TDS = A0;
+const byte N_AMOSTRAS = 16;
+const unsigned long INTERVALO_MS = 250;
+const float ADC_MAX = 1023.0;
+const float VREF = 5.00;
+unsigned long ultimoEnvio = 0;
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PINO_TDS, INPUT);
+}
+
+void loop() {
+  unsigned long agora = millis();
+  if (agora - ultimoEnvio < INTERVALO_MS) return;
+  ultimoEnvio = agora;
+
+  unsigned long soma = 0;
+  for (byte i = 0; i < N_AMOSTRAS; i++) {
+    soma += analogRead(PINO_TDS);
+  }
+  float adc = soma / float(N_AMOSTRAS);
+  float volts = adc * VREF / ADC_MAX;
+  Serial.print(F("TDSRAW:"));
+  Serial.print(adc, 1);
+  Serial.print(F(",V:"));
+  Serial.println(volts, 4);
+}
+```
+
+A tensão AO não é a amplitude da excitação nos eletrodos. O intervalo de envio não é o período do oscilador do módulo.
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel
+
+1. Monte o circuito conforme @fig-jscond-circ, grave o sketch e confira os dados no Monitor Serial. Feche-o antes de abrir o painel.
+2. Carregue [JSCond](../apps/JSCond.txt) no Ace do JSPlotly e pressione *Add*. Trata-se do script CBIE2026 original, preservado neste pacote.
+3. Pressione *Conectar Arduino*, selecione a porta e escolha *ADC bruto* ou *Tensão (V)* em *Visualização*.
+4. Ajuste *Média móvel* (inicialmente 5 pontos) e *Intervalo (s)* (inicialmente 0,5 s). O intervalo controla a inclusão de pontos no gráfico, não a frequência de excitação da célula.
+5. Introduza a sonda na amostra, sem tocar no fundo ou nas paredes, aguarde a estabilização e registre a temperatura. Lave a sonda com água deionizada entre amostras; siga as recomendações do fabricante sobre imersão.
+6. Utilize as ferramentas de eventos para marcar mudanças de amostra. *Pausar aquisição* interrompe a inclusão de pontos, mas não a atualização do mostrador. Use *Limpar*, *CSV* e *HTML* para organizar e exportar resultados.
+
+## Exemplo: recuperação do sinal após substituição da sonda
+
+A @fig-jscond-res apresenta um registro real obtido durante a investigação de uma falha da cadeia de medição. A substituição do Nano e do módulo TDS não resolveu o sinal nulo; a troca da sonda foi a intervenção que recuperou a resposta.
+
+![Registro experimental durante a troca da sonda. A indicação original de 459,90 ppm deve ser interpretada como 459,90 códigos ADC médios, pois não havia conversão instrumental validada.](../figuras/jscond/result/jscond_res.png){#fig-jscond-res width="100%"}
+
+O sinal se eleva em torno de 75 s e atinge um patamar próximo de 460 códigos ADC. Pela @eq-jscond-adc, isso corresponde a aproximadamente 2,25 V para referência de 5 V. O sinal filtrado acompanha a transição com atraso. Os tempos são estimados visualmente; não representam a resposta intrínseca da célula, pois incluem a intervenção manual, o condicionamento do módulo, a aquisição e a filtragem. A captura não demonstra TDS absoluto nem condutividade calibrada.
+
+## Experimento 1 — íons versus sólidos dissolvidos
+
+Prepare volumes iguais de água deionizada, solução de NaCl e solução de sacarose de mesma concentração em massa (por exemplo, 0,10 g/L, preparada por diluição de solução estoque). Trabalhe à mesma temperatura. Registre a resposta em ADC ou volts após estabilização, enxaguando a célula entre amostras. Repita a leitura pelo menos três vezes com novas imersões.
+
+| Amostra | Concentração adicionada (g/L) | Temperatura (°C) | ADC médio | Tensão (V) |
+|:--|--:|--:|--:|--:|
+| Água deionizada | 0 | | | |
+| NaCl | 0,10 | | | |
+| Sacarose | 0,10 | | | |
+
+Compare a resposta das duas soluções de igual massa de soluto. Por que a sacarose pode contribuir para o TDS gravimétrico sem produzir resposta elétrica semelhante à do NaCl? Um sinal nulo significa necessariamente ausência de sólidos? Considere impurezas, fundo instrumental e limite de detecção.
+
+## Experimento 2 — calibração condutivimétrica ou química
+
+Escolha uma única grandeza de referência: condutividade certificada ou concentração de um soluto definido. Para condutividade, use pelo menos quatro padrões adequados à faixa do módulo, com valores certificados à temperatura de trabalho; para NaCl, prepare, por exemplo, padrões de 0,05; 0,10; 0,20 e 0,30 g/L, ajustando a faixa se houver saturação. Inclua um branco e uma amostra de verificação independente.
+
+1. Registre a resposta média de cada padrão no regime estacionário. Mantenha as condições de imersão e temperatura constantes.
+2. Em *Calibração pelo teor do soluto*, introduza os valores de referência na primeira coluna e as respostas médias em ADC na segunda (rotulada como TDS no script original).
+3. Defina a unidade como µS/cm ou g/L, conforme a grandeza escolhida. Pressione *Calcular regressão* e examine a curva, os coeficientes e $R^2$.
+4. Pressione *Usar calibração* para obter a estimativa pela @eq-jscond-cal. Valide com o padrão independente. Não extrapole a faixa nem aplique uma curva de NaCl a uma mistura desconhecida como se fosse seletiva.
+
+| Padrão | Valor de referência | ADC médio | Desvio-padrão | Estimativa |
+|:--|--:|--:|--:|--:|
+| 1 | | | | |
+| 2 | | | | |
+| 3 | | | | |
+| 4 | | | | |
+| Verificação | | | | |
+
+## Experimento 3 — filtragem e resposta temporal
+
+Com uma solução estável, observe o sinal com janela de média móvel igual a 1, 5 e 15 pontos. Depois, repita a transferência entre duas soluções de concentrações diferentes. Compare dispersão, atraso e tempo de estabilização. A média móvel causal de $M$ pontos é:
+
+$$
+\overline y_k=\frac{1}{M}\sum_{j=0}^{M-1}y_{k-j}.
+$${#eq-jscond-movel}
+
+Após preencher a janela, para amostragem uniforme com intervalo $\Delta t$, o atraso de grupo nominal é $(M-1)\Delta t/2$. No painel, com cinco pontos e intervalo aproximado de 0,5 s, isso corresponde a cerca de 1 s. A frequência de inclusão pode variar com a chegada das mensagens. Esse atraso não é o tempo de resposta eletroquímica da célula.
+:::
+
+::: {.callout-tip}
+# SUGESTÃO
+
+Explore a influência da temperatura usando uma mesma solução em duas condições térmicas moderadas e estáveis, medidas com termômetro externo. Não aqueça o módulo eletrônico nem ultrapasse os limites da sonda. Compare a resposta antes de tentar compensá-la pela @eq-jscond-temp. Investigue também se padrões de diferentes sais apresentam a mesma inclinação quando expressos em g/L.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## Metrologia e cadeia de medição
+
+O mensurando de interesse pode ser a condutividade elétrica da solução a uma temperatura especificada ou a concentração de um soluto em matriz definida. A célula é o elemento sensível; a tensão AO é a grandeza intermediária; o ADC é sua representação digital. A calibração estabelece a relação entre indicação e referência, permitindo estimar o mensurando. O TDS por condutividade permanece uma estimativa dependente da composição.
+
+Para $n$ leituras independentes sob condições de repetibilidade, a média e o desvio-padrão amostral são:
+
+$$
+\overline y=\frac{1}{n}\sum_{i=1}^{n}y_i,\qquad s_y=\sqrt{\frac{\sum_{i=1}^{n}(y_i-\overline y)^2}{n-1}}.
+$${#eq-jscond-estat}
+
+A sensibilidade local da curva de calibração é:
+
+$$
+S=\frac{dy}{dx}\approx\frac{\Delta y}{\Delta x}.
+$${#eq-jscond-sens}
+
+Na faixa linear, $S=a$. O desvio-padrão caracteriza dispersão, mas não garante exatidão. Para a inversão linear, se $a$ e $b$ fossem conhecidos exatamente, a contribuição da dispersão da resposta à incerteza seria aproximadamente:
+
+$$
+u_x\approx\frac{u_y}{|a|}.
+$${#eq-jscond-inc}
+
+A avaliação completa deve incluir incertezas dos padrões, temperatura, referência ADC, ajuste da curva, estabilidade, deriva, contaminação e efeitos de matriz. Leituras consecutivas filtradas são correlacionadas; não as trate como réplicas independentes.
+
+## Diagnóstico de falhas
+
+Em caso de sinal nulo, confira a alimentação no módulo, a continuidade dos cabos com o circuito desenergizado e a resposta AO a uma solução condutora. Teste o ADC separadamente, desconectando AO antes de ligar A0 a GND ou a uma tensão conhecida dentro da faixa permitida. Substitua a sonda e o módulo separadamente, registrando cada intervenção. O episódio da @fig-jscond-res exemplifica por que é necessário investigar toda a cadeia de medição.
+:::
+
+::: {.callout-tip title="Uso de multímetro"}
+
+Meça a tensão contínua entre AO e GND, com o módulo alimentado e a sonda em solução estável. Compare com a visualização *Tensão (V)*. Meça também VCC–GND e, se apropriado, a alimentação do Nano para ajustar `VREF`. Não use a escala de resistência do multímetro em um circuito energizado; uma medida DC diretamente nos eletrodos não determina de forma confiável a resistência da solução.
+
+| Amostra | AO no multímetro (V) | AO pelo Nano (V) | Diferença (V) |
+|:--|--:|--:|--:|
+| Branco | | | |
+| Padrão 1 | | | |
+| Padrão 2 | | | |
+
+A comparação verifica a digitalização da saída condicionada, não a exatidão da condutividade. Considere a resolução e a exatidão especificadas para o multímetro.
+:::
+
+::: {.callout-tip title="Uso de osciloscópio"}
+
+## Ensaio — frequência real de excitação da célula
+
+A finalidade é observar o sinal alternado produzido pelo módulo e medir seu período, não a frequência de aquisição do JSPlotly. A documentação de módulos do tipo SEN0244 descreve excitação CA, mas a frequência e a topologia da unidade de bancada ainda precisam ser verificadas.
+
+1. Identifique os dois terminais da sonda no conector do módulo, com a alimentação desligada. Use um adaptador de acesso adequado, evitando curtos.
+2. Para medir a tensão **entre os dois eletrodos**, utilize uma sonda diferencial apropriada, ou um osciloscópio cuja entrada seja comprovadamente isolada e flutuante, dentro dos limites especificados. Não presuma isolamento por ser portátil ou estar a bateria. Se não houver meios seguros de medir diferencialmente, limite o ensaio a um terminal de excitação identificado em relação ao GND do módulo. Essa observação pode revelar a frequência, mas não equivale à tensão diferencial da célula.
+3. Nunca prenda a garra de terra a um terminal de eletrodo não identificado como GND em um instrumento de referência comum. Não retire o aterramento de proteção de instrumentos. Desconecte carregadores e conexões externas quando exigido pelo fabricante do instrumento isolado.
+4. Com a sonda mergulhada em solução condutora e a montagem energizada, comece com acoplamento DC, atenuação e faixa vertical compatíveis com o sinal e com a sonda, e base de tempo inicial de 1 ms/div. Ajuste a base de tempo e o disparo por borda até observar vários períodos estáveis. A configuração inicial é apenas uma sugestão, não uma previsão da frequência.
+5. Meça o intervalo $\Delta t$ entre pontos equivalentes separados por $m$ períodos completos, e calcule:
+
+$$
+T=\frac{\Delta t}{m},\qquad f=\frac{m}{\Delta t}.
+$${#eq-jscond-freq}
+
+6. Observe forma de onda, amplitude pico a pico e componente DC quando a conexão diferencial permitir. Repita em outra solução para verificar se a frequência muda com a carga. Compare com a indicação automática do instrumento, se disponível.
+7. Em uma segunda observação, conecte a ponta a AO e a referência a GND; compare esse sinal condicionado com o sinal de excitação. Não espere necessariamente encontrar em AO a mesma forma de onda ou amplitude.
+
+| Grandeza | Solução 1 | Solução 2 |
+|:--|:--|:--|
+| Nó(s) observado(s) | | |
+| Forma de onda | | |
+| Número de períodos $m$ | | |
+| Intervalo $\Delta t$ (s) | | |
+| Frequência (Hz) | | |
+| Tensão pico a pico (V) | | |
+| Componente DC (V) | | |
+
+<!-- Inserir aqui fotografia/oscilograma real após realizar o ensaio; não há resultado de frequência disponível nesta versão. -->
+
+O envio serial ocorre nominalmente a 4 Hz e o intervalo de plotagem padrão corresponde a cerca de 2 pontos/s. Nenhuma dessas frequências descreve a excitação elétrica da célula. O osciloscópio complementa, portanto, a informação fornecida pelo JSPlotly.
+:::
+
+::: {.callout-warning}
+**Segurança experimental:** utilize somente soluções aquosas de baixa periculosidade e a alimentação de baixa tensão prevista para o módulo. Mantenha a eletrônica e as conexões USB secas. Desenergize antes de alterar conexões. Não aplique tensão externa diretamente aos eletrodos enquanto estiverem ligados ao módulo. Verifique a referência elétrica do osciloscópio antes de medir. Não use a montagem para certificar água potável, monitoramento clínico ou decisões de segurança.
+:::
+
+## Referências
+
+- Arduino. [Arduino Nano — documentação e pinagem](https://docs.arduino.cc/hardware/nano/).
+- Arduino. [analogRead() — referência](https://docs.arduino.cc/language-reference/en/functions/analog-io/analogRead/).
+- DFRobot. [Gravity: Analog TDS Sensor/Meter for Arduino (SEN0244)](https://wiki.dfrobot.com/sen0244). Referência de módulo análogo; o modelo exato da unidade experimental deve ser confirmado.
+- DFRobot. [GravityTDS — biblioteca e exemplos de conversão e calibração](https://github.com/DFRobot/GravityTDS).
+- NIST. [NISTIR 6991 — Primary Standards and Standard Reference Materials for Electrolytic Conductivity](https://www.nist.gov/system/files/documents/srm/260-142-2ndVersion.pdf).
+- Analog Devices. [CN0359 — Fully Automatic High Performance Conductivity Measurement System](https://www.analog.com/en/resources/reference-designs/circuits-from-the-lab/cn0359.html).
+- JCGM. [Vocabulário Internacional de Metrologia (VIM), versão anotada](https://jcgm.bipm.org/vim/en/index.html).

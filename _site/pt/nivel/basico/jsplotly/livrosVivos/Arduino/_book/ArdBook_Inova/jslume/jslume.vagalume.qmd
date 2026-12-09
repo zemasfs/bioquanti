@@ -1,0 +1,93 @@
+---
+title: "JSLume: fotometria de bioluminescência com BH1750"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+**JSLume** integra Arduino Nano, sensor digital BH1750 (GY-302) e JSPlotly para investigar variações de iluminância, em lux, em uma câmara escura. A bioluminescência de vagalumes oferece uma motivação interdisciplinar, mas a detecção de seus flashes com o BH1750 **não é garantida**.
+
+**Depois de explorar, você consegue:** diferenciar iluminância e fluxo luminoso; registrar séries temporais; estimar variações acima de uma linha de base; discutir resolução, limites de detecção e a diferença entre ausência de leitura e ausência de luz.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Iluminância
+
+A iluminância $E_v$ descreve o fluxo luminoso fotométrico incidente por unidade de área:
+
+$$
+E_v=\frac{d\Phi_v}{dA},\qquad [E_v]=\mathrm{lux}=\mathrm{lm\,m^{-2}}.
+$${#eq-jslume-lux}
+
+Essa expressão se refere à luz incidente na superfície do sensor; não mede diretamente a potência luminosa total emitida pelo vagalume. A resposta fotométrica é ponderada pela sensibilidade visual humana, e não corresponde a uma medida espectral ou radiométrica absoluta.
+
+## Linha de base e contraste
+
+Para um sinal de iluminância $E_v(t)$ e uma linha de base $E_0$ medida na ausência de flashes:
+
+$$
+\Delta E_v(t)=E_v(t)-E_0.
+$${#eq-jslume-delta}
+
+O painel calcula a linha de base como média das últimas $N$ leituras disponíveis quando se pressiona **Definir linha de base**:
+
+$$
+E_0=\frac{1}{N}\sum_{i=1}^{N}E_{v,i},\quad N\leq20.
+$${#eq-jslume-baseline}
+
+Para uma fonte pontual ideal, com intensidade luminosa $I_v$ e incidência normal, a iluminância diminui aproximadamente com o quadrado da distância:
+
+$$
+E_v\simeq\frac{I_v}{r^2}.
+$${#eq-jslume-inverso}
+
+A relação é apenas uma aproximação: geometria, orientação, reflexão nas paredes e espectro de emissão modificam o resultado. Não confundir resolução nominal do sensor com limite de detecção experimental.
+
+## Sensibilidade temporal
+
+O modo **CONTINUOUS_HIGH_RES_MODE_2** fornece passos nominais de cerca de $0{,}5\,\mathrm{lux}$ e integra a luz por um intervalo da ordem de $120\,\mathrm{ms}$ (dependente da configuração). Portanto, flashes curtos podem ser atenuados pela integração, e flashes fracos podem não ser detectados. A transmissão a cada $250\,\mathrm{ms}$ não implica que o sensor meça pulsos instantâneos nessa resolução temporal.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+Arduino Nano clássico; módulo BH1750 GY-302; fios jumper; protoboard; cabo USB; caixa opaca **ventilada**, sem fontes de luz internas; computador com Arduino IDE e biblioteca **BH1750 (Christopher Laws)**.
+
+## Compatibilidade elétrica
+
+O BH1750 é um chip de baixa tensão. **Não presumir que qualquer breakout GY-302 aceite 5 V nos pinos I²C.** Confirme tensão de alimentação, regulador e resistores pull-up do módulo. O Nano clássico opera com I²C de 5 V: quando o breakout não oferecer conversão de níveis, use conversor bidirecional I²C 5 V ↔ 3,3 V, com pull-ups apropriados em cada lado. A alimentação 3V3 é válida somente para módulos compatíveis com 3,3 V.
+
+| BH1750 GY-302 | Arduino Nano | Função |
+|:--|:--|:--|
+| VCC | 3V3 (se compatível) | Alimentação |
+| GND | GND | Referência |
+| SDA | A4 (via conversor de nível, se necessário) | Dados I²C |
+| SCL | A5 (via conversor de nível, se necessário) | Relógio I²C |
+| ADDR | Desconectado, se o módulo definir nível baixo | Endereço 0x23 |
+
+![Esquema didático de conexões. Verifique o breakout e a compatibilidade I²C antes da montagem.](../figuras/jslume/circuit/jslume_circ.png){#fig-jslume_circ width="95%"}
+
+## Sketch 
+
+Instale a biblioteca **BH1750**, de Christopher Laws. Carregue `jslume.ino` com Serial a 115200 baud. A saída é `ms,lux`, com tempo em milissegundos e iluminância em lux. A ausência de linhas ou erro de inicialização exige verificar fios, tensão e endereço I²C.
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+1. Confira a montagem de @fig-jslume-circ e teste o sensor primeiro com iluminação ambiente controlada.
+2. Cubra a janela do sensor sem pressioná-la; registre o valor de escuro e avalie ruído e luz parasita.
+3. Abra `JSLume.txt` no editor Ace do JSPlotly, clique **Add**, conecte o Web Serial e acompanhe o gráfico.
+4. Pressione **Definir linha de base** na condição escura; compare valores absolutos e $\Delta E_v$ de @eq-jslume-delta.
+5. Valide a resposta com uma fonte de luz externa fraca, mantendo geometria fixa e sem ofuscar o animal.
+6. Se o vagalume estiver recuperado e sem sinais de sofrimento, faça uma observação breve e não invasiva, em caixa ventilada e sem contato direto com a eletrônica. Não provoque flashes por estímulos físicos.
+7. Exporte CSV e examine a série temporal. Se o sinal permanecer em zero, relate **abaixo da sensibilidade desta montagem**, não “ausência de bioluminescência”.
+
+**Bem-estar:** um vagalume ferido deve ficar em local ventilado, tranquilo, protegido de calor e manipulação. A dieta depende da espécie e fase de vida; geleia real não é alimento validado universalmente para vagalumes. Se o animal estiver debilitado, priorize a recuperação e faça o experimento apenas com fonte artificial.
+
+**Discussão:** por que aproximar o sensor altera o sinal? O sensor registra energia emitida ou luz incidente? O que a integração temporal faz com flashes rápidos? Em que condições um fotodiodo com amplificador transimpedância seria uma alternativa melhor?
+:::

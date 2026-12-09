@@ -1,0 +1,359 @@
+---
+title: "JSLDR: leitura analógica LDR (sensor de luz)"
+--- 
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+No JSBlink, o Arduino comandava um LED e enviava ao computador os estados digitais `0` e `1`. Agora, faremos algo diferente: o Arduino lerá um sinal produzido por um sensor.
+
+Um LDR (*light-dependent resistor*) altera sua resistência elétrica conforme a luz incidente. Podemos perceber essa resposta sem instrumentos sofisticados: basta aproximar e afastar a mão do sensor, produzindo diferentes níveis de sombra. O Arduino converterá a tensão do circuito em um número, e o JSPlotly poderá exibir um mostrador numérico e um gráfico em tempo real.
+
+A proposta é simples: observar a relação entre um movimento físico, a iluminação do sensor e a leitura apresentada na tela. 
+
+**Depois de explorar, você consegue:**
+
+- identificar o LDR como sensor resistivo sensível à iluminação;
+- montar um *divisor de tensão* e reconhecer a função do resistor fixo;
+- distinguir uma entrada analógica de estados digitais (JSBlink);
+- interpretar a leitura numérica de um **conversor analógico-digital (ADC)**;
+- relacionar a aproximação e o afastamento da mão à mudança do sinal no gráfico;
+- distinguir etapas experimentais de observação, previsão e interpretação visual;
+- discutir conceitos de sensor, sinal analógico, leitura ADC e variação temporal.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Luz, resistência e tensão
+
+O LDR apresenta, em geral, *resistência menor sob maior iluminação* e resistência maior quando recebe menos luz. Como o Arduino lê tensão, e não resistência diretamente, utilizaremos um *divisor de tensão*, formado pelo LDR e por um resistor fixo de 10 kΩ.
+
+Na ligação proposta, o LDR fica entre `5V` e o ponto de leitura `A0`, enquanto o resistor de 10 kΩ fica entre `A0` e `GND`:
+
+$$
+V_{A0}=V_{CC}\frac{R_{fixo}}{R_{LDR}+R_{fixo}}.
+$$
+
+Portanto, *mais iluminação tende a elevar a tensão lida em `A0`*; quando a mão faz sombra sobre o LDR, a tensão tende a diminuir. A intensidade dessa mudança depende do sensor e da iluminação ambiente.
+
+## Do sinal analógico ao número
+
+No Arduino Nano clássico e no Uno R3, `analogRead(A0)` converte a tensão de entrada em um número inteiro entre *0 e 1023*, usando um ADC de 10 bits. Isso ocorre porque, como 10 bits, estamos representando *$$2^{10}$ estados, ou seja, 1024 estados distintos.
+
+Com a referência padrão vinculada à alimentação, o extremo superior da escala corresponde aproximadamente à tensão de referência da placa.
+
+Neste primeiro contato, utilizaremos *a contagem bruta do ADC*, sem conversão para unidades de luminosidade, como *"lux"*. É importante não confundir esse número com uma medida calibrada de iluminância, já que ele apenas representa a tensão observada pelo Arduino.
+
+Em contraste com o JSBlink, que transmitia dois estados comandados (`0` e `1`), o *JSLDR* transmitirá até 1024 valores possíveis, conforme a condição de iluminação.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico ou Uno R3, com lógica de 5 V;
+- um LDR;
+- um resistor de 10 kΩ;
+- protoboard e fios de conexão;
+- cabo USB de dados e computador com Arduino IDE;
+- navegador com suporte a Web Serial.
+- 
+## Ligações elétricas
+
+Monte o LDR e o resistor fixo em série, ligando o ponto entre ambos à entrada analógica `A0`:
+
+```text
+5V (Arduino) ── LDR ──┬── A0 (Arduino)
+                       │
+                     10 kΩ
+                       │
+GND (Arduino) ─────────┘
+```
+
+*Atenção:* confira as conexões com a placa desconectada. A ligação descrita usa a alimentação de 5 V do Nano clássico/Uno R3 e não deve ser copiada sem adaptação para placas de 3,3 V.
+
+![Montagem em matriz de contatos (protoboard) com Arduino Nano, LDR, resistor de 10 kΩ e entrada A0. Imagem gerada com auxílio de IA.](../figuras/jsldr/circuito/jsldr_circ.png){#fig-ldr width="60%"}
+
+
+## Sketch
+
+O código lê a entrada `A0` aproximadamente a cada 200 ms e transmite *um número por linha* pela porta serial, a 115200 baud. 
+
+```{.cpp filename="jsldr.ino"}
+
+const int pinoLDR = A0;
+
+void setup() {
+  Serial.begin(115200);
+}
+
+void loop() {
+  int leitura = analogRead(pinoLDR);
+  Serial.print("LDR:");
+  Serial.println(leitura);
+  delay(200);
+}
+```
+
+O intervalo nominal é de 200 ms (aproximadamente 1/0,2 ou *5 leituras por segundo*). A comunicação e o processamento podem produzir pequenas diferenças no intervalo observado no computador.
+:::
+
+::: {.callout-warning}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento
+
+1. Monte o circuito conforme o esquema, confira o resistor de 10 kΩ e conecte o Arduino via USB.
+2. Grave o sketch `jsldr.ino` na placa usando a Arduino IDE.
+3. Abra o *Serial Monitor* a *115200 baud*. Observe a sucessão de números, sem precisar convertê-los em tensão.
+4. Aproxime lentamente a mão do LDR, fazendo sombra, sem tocar nos terminais ou nos fios. Observe como a leitura muda.
+5. Afaste a mão para restabelecer a iluminação. Repita o movimento algumas vezes, procurando perceber a rapidez e o sentido da resposta.
+6. Feche o *Serial Monitor* antes de conectar a porta pelo navegador.
+
+![Montagem do experimento de LDR em protoboard usando um Arduino Nano.](../figuras/jsldr/foto/jsldr.jpeg){#fig-JSLDR width="50%"} 
+
+## JSPlotly: número e gráfico
+
+Abra o [JSPlotly padrão](../apps/JSPlotly2q_padrao.html), carregue o *script* [JSLDR](../apps/JSLDR.js), rode o script em *"add"* do aplicativo e conecte a porta. O ecrã deverá apresentar: 
+
+1. números inteiros transmitidos pelo Arduino a 1152600 baud;
+2. leitura atual em algarismos grandes (contagem do ADC, de 0 a 1023);
+3. gráfico temporal da leitura bruta (ADC), acrescentando um ponto a cada valor recebido.
+
+![Leitura em tempo real do sensor LDR. A aproximação das mãos reduz a luz incidente e diminui a leitura ADC.](../figuras/jsldr/result/JSLDR.png){#fig-JSLDR width="100%"}   
+
+ 
+## Interpretação
+
+Observe os números e a curva enquanto aproxima e afasta a mão. Com o divisor montado como indicado, *a sombra tende a reduzir a leitura*, enquanto a volta da iluminação tende a elevá-la. Note que o gráfico acompanha os movimentos, mas pode apresentar oscilações mesmo quando a mão está parada.
+
+Essas variações podem ser interpretadas por mudanças na iluminação ambiente próxima ao sensor, a geometria da sombra e as características do LDR que podem influenciar na leitura, acompanhando a resposta elétrica do circuito à iluminação, sem contudo quantificá-la.
+:::
+
+::: {.callout-tip}
+# SUGESTÃO ![](../figuras/icons/fruto_bg.png){width=7%}
+
+1. *Aproximação gradual:* mova a mão lentamente em direção ao LDR. A leitura muda continuamente ou em saltos perceptíveis?
+2. *Sombra parcial:* cubra apenas parte do sensor e compare o número exibido com a leitura sob sombra mais intensa.
+3. *Retorno:* retire a mão rapidamente e observe como o gráfico registra a recuperação da iluminação.
+4. *Previsão:* antes de cada movimento, tente prever se a curva subirá ou descerá. Explique sua previsão usando o divisor de tensão.
+5. *Mais luz:* utilize uma lanterna, mesmo de celular, aproximando-a e distanciando-a levemente do sensor.  
+
+Observe que  essas explorações exigem apenas *observação, previsão e interpretação visual*. 
+
+<!---Em capítulos posteriores, avançaremos em frequência de amostragem, filtragem, estatística e calibração.--->
+:::
+
+::: {.callout-note}
+# APROFUNDANDO... ![](../figuras/icons/semente_bg.png){width=7%} 
+
+
+
+## O papel do resistor de 10 kΩ
+
+Considerando que o LDR é um fotorresistor, ou seja, já é um resistor por definição, por que então adicionar outro resistor ao circuito ? Mais do que simplesmente limitar a corrente ou proteger o componente LDR sua presença permite transformar a variação da resistência do LDR em uma tensão mensurável. Essa tensão é obtida pela montagem do circuito como um *divisor de tensão* (ou divisor resistivo).
+
+### Divisor de tensão
+
+Um *divisor de tensão* é um circuito que divide a tensão ! Obviedades à parte, trata-se de um circuito que permite obter, a partir de uma tensão de alimentação, uma tensão menor cujo valor depende das resistências conectadas em série. Essa ideia é especialmente útil para sensores resistivos: quando a resistência do sensor varia, a tensão disponível para medição também varia.
+
+Pela *Lei de Ohm*, a corrente elétrica que percorre um resistor é dada por:
+
+$$
+I=\frac{V}{R}
+$${#eq-ohm}
+
+Como o LDR e o resistor fixo estão *em série*, a mesma corrente percorre os dois componentes (desconsiderando a corrente muito pequena que entra no pino A0). Por um tratamento algébrico simples, a resistência total é obtida pela soma das duas:
+
+$$
+I=\frac{V_{\mathrm{alim}}}{R_{\mathrm{LDR}}+R_{\mathrm{fixo}}}
+$${#eq-curr}
+
+A entrada A0 mede a tensão *sobre o resistor fixo*, que fica entre A0 e GND. Aplicando novamente a Lei de Ohm, $V_{A0}=I\,R_{\mathrm{fixo}}$, a tensão em A0 pode ser obtida por:
+
+$$
+V_{A0}=V_{\mathrm{alim}}\,\frac{R_{\mathrm{fixo}}}{R_{\mathrm{LDR}}+R_{\mathrm{fixo}}}
+$${#eq-A0}
+
+Como para o circuito, $V_{\mathrm{alim}}\approx5\ \mathrm{V}$ e $R_{\mathrm{fixo}}=10\ \mathrm{k\Omega}$, a tensão em A0 será:
+
+$$
+V_{A0}\approx5\,\frac{10\,000}{R_{\mathrm{LDR}}+10\,000}
+$${#eq-A0fim}
+
+Voltando à montagem desse capítulo, a entrada A0 do Arduino possui impedância elevada. Isso significa que, idealmente, quase nenhuma corrente entra por ela. Assim, se ligarmos o LDR diretamente entre 5 V e A0, praticamente não haverá corrente atravessando o LDR, nem queda de tensão significativa sobre ele. Consequentemente, A0 ficará próximo de 5 V, independentemente de o LDR apresentar 1 kΩ, 10 kΩ ou 100 kΩ. Ou seja: o Arduino continuará lendo algo próximo de 1023!
+
+Sem o resistor de 10 kΩ, o LDR teria sua resistência variando com a iluminação, embora praticamente nenhuma informação útil chegaria ao A0 na montagem proposta. Para testar isso, basta realizar a montagem que segue.
+
+Veja, portanto, que um componente resistivo pode servir para limitar corrente, dividir tensão ou, em associação com um sensor, converter uma propriedade física em um sinal elétrico mensurável.
+
+:::
+
+::: {.callout-important title="Uso do multímetro"}
+
+#### E se retirarmos o resistor de 10 kΩ ? {.unnumbered}
+
+Para se validar o papel do resistor de 10 kΩ do circuito, experimente:
+
+1. Retire o resistor do circuito;
+2. Coloque a ponta de prova vermelha do multímetro no pino A0 (ou num jumper retorcido para apoio, na mesma fileira);
+3. Colque a ponta de prova preta no GDS (ou jumper);
+4. Meça a tensão.
+
+
+![Medida de tensão do circuito na ausência do resistor de 10 kΩ (ao lado). Observe que não há queda de tensão no LDR, pois a alta impedância em A0 impede a variação de corrente no componente no circuito aberto.](../figuras/jsldr/foto/jsldr_mult.jpeg){#fig-jsldr_mult width="50%"}
+
+Observe pela @fig-jsldr_mult que, mesmo que o LDR como componente continue variando sua resistência com a iluminação, essa variação não produz uma alteração apreciável da tensão medida no circuito (~5V). Isso ocorre porque quase não existe queda de tensão no LDR, e o A0 permanece próximo de 5 V. Como a entrada A0 possui impedância elevada nesse circuito aberto, praticamente não circula corrente através do LDR.
+ 
+:::
+
+::: {.callout-caution}
+
+
+## Conversores Digital-Analógico (DAC) e Analógico-Digital(ADC)
+
+Devido à ausência de um *Conversor Digital-Analógico (DAC)* integrado ao microcontrolador **ATmega328P**, os modelos mais antigos e mais baratos de Arduino, como Uno R3 e Nano clássico) aceitam valores entre 0 e 255 pela função `analogWrite(pino, valor`, o que representa uma resolução de 8 bits (2$^{8}$ = 256). Modelos similares como ESP32 possuem DAC integrado, sem necessidade de PWM, embora também com 8 bits. Apesar de consistir num dispositivo pequeno e de preço equiparável ou mesmo mais barato que um Nano clássico, além de integrar Wifi e Bluetooth de fábrica, esses modelos perdem na linearidade de resposta, precisão e ruído. Assim, para experimentos que exijam acurácia e precisão, o Uno R3 ou Nano clássicos ainda são mais vantajosos, desde que não se precise de comunicação por rádio (Wifi, Bluetooth). 
+
+
+Já os modelos mais recentes, como Arduino Uno R4 e Nano R4, possuem um `DAC` integrado que pode chegar a 12 bits (resolução de 4.096 valores), graças ao microcontrolador **Renesas RA4M1**. Isso porque sua resolução é definida pelo comando `analogReadResolution()`.
+
+Na mesma *"onda"*, a resolução para leitura dessas placas é bastante diferente, também. Embora ambos os microcontroladores possuam um *Conversor Analógico-Digital (ADC)* integrado, um Arduino Uno R3 apresenta uma resolução de 10 bits, contra 14 bits de um Uno R4 (16384 valores). Na prática, isso equivale dizer que um R3 consegue distinguir intervalos de 4,88 mV (5V/2$^{10}$), enquanto que um R4 consegue distinguir até 0,305 mV (5V/2$^{14}$).
+
+Em suma: Arduino R3, como o Nano usado neste livro, não possui um DAC interno. Dessa forma, para controlar um LED pelos pinos digitais, é necessário aplicar PWM para gerar uma tensão média que o alimente. Por outro lado, ele possui um ADC que o permite distinguir intervalos de leitura para um sensor de até ~5 mV. A leitura de um sensor é o alvo do capítulo seguinte.
+
+E é claro, estamos falando em controlar um LED, e não simplesmente ligá-lo. Se quiser apenas acender um LED externo à placa, basta conectá-lo à saída 5V do Arduino, tendo o cuidado de intercalar a ligação com um resistor (470Ω, por ex), para não queimar o LED. Mas isso é assunto para adiante.
+
+## Aliasing
+
+Nesse sentido, observe a @fig-JSLDR_exp. Esse resultado foi observado deixando-se uma luz comum de teto acesa durante o experimento (luz tubular de LED), seguindo-se a aplicação de feixe de lanterna de celular sobre o LDR (valor ADC elevado), retorno à luz artificial, ambiente com luz fraca natural com lâmpada desligada (valor ADC baixo) e retorno à condição inicial.
+
+![Comportamento de luminosidade observado com luz artificial (lâmpada tubular comum de LED), feixe de lanterna (celular) e luz natural fraca. A aproximação das mãos reduz a luz incidente e diminui a leitura ADC; a iluminação direta com a lanterna do celular eleva intensamente o sinal.](../figuras/jsldr/result/JSLDR_exp.png){#fig-JSLDR_exp}
+
+Duas observações simples:
+1. O feixe de lanterna e a luz natural seguem a resposta prevista para o fotorresistor;
+2. A luz artificial apresentou uma oscilação periódica. Essa oscilação pode ser devida a variação luminosa periódica da lâmpada em uma frequência que não é lida pela placa do Arduino, um fenômeno conhecido por `aliasing`:
+
+Lâmpadas LED podem apresentar oscilações periódicas de intensidade luminosa, denominadas *flicker* ou cintilação. Quando essas oscilações são detectadas pelo LDR, produzem variações de tensão na entrada analógica do Arduino. Se a frequência de aquisição for insuficiente, as oscilações podem aparecer no gráfico com frequências diferentes das originais, fenômeno conhecido como *aliasing*.
+
+O *aliasing* costuma ocorrer por distorção quando um sinal contínuo, como a luz incidente no LDR, por exemplo, é amostrado a uma taxa insuficiente. De fato, a frequência comum de uma lâmpada LED tubular oscila em torno de 120 Hz (*flicker*, cintilação da luz) - sinal luminoso real, enquanto que a amostragem do sketch acima é de 5 Hz - frequência de leitura do Arduino.
+
+### Filtragem
+
+Na busca para melhorar um sinal adquirido por filtragem dos dados, só existem duas maneiras: filtrar antes ou depois da obtenção do sinal. Filtrá-lo antes significa dipor de componentes que permitam que o sinal alcance o receptor num formato mais estável. Filtrá-lo depois, por sua vez, implica em utilizar recursos digitais para melhorar o sinal já adquirido. Resumindo...pode-se melhorar o sinal por aprimoramento do hardware (antes; um *filtro analógico*) e/ou do software (depois; um *filtro digital*). Equipamentos analíticos de laboratório costumam operar em ambos os processos. 
+
+### Filtro RC
+
+Nesta seção vamos abordar panoramicamente a primeira forma, ou seja, como filtrar o sinal oscilatório oriundo da cintilação da luz artificial para que o JSPlotly o receba de forma mais estável. 
+
+Como vamos buscar melhorar o sinal antes que ele chegue ao ADC do Arduino, estamos falando em filtragem por componentes adicionais à montagem. Nesse caso, utilizaremos um filtro bem simples, e formado apenas por um **capacitor**, a essência de um **filtro RC**. Sem qualquer aprofundamento no tema, a montagem consistirá em adicionar um capacitor eletrolítico de 10 ou 47 $\mu$F, por exemplo, entre o LDR e a leitura em A0, como na montagem da @fig-JSLDR_cap_circ. 
+
+
+![Filtro RC para o protótipo de LDR. Um capacitor de 47 $\mu$F é introduzido entre entre A0 e GND, mantendo o divisor de tensão LDR–10 kΩ.](../figuras/jsldr/circuito/jsldr_cap_circ.jpeg){#fig-JSLDR_cap_circ width="60%"}      
+
+Nesse caso, o próprio divisor resistivo deverá oferecer resistência ao carregamento do capacitor, produzindo um efeito de **filtragem RC**. A @fig-jsldr_cap_mont apresenta a montagem pretendida.
+
+![Montagem do protótipo com LDR acrescentando-se o filtro RC entre entre A0 e GND.](../figuras/jsldr/foto/jsldr_cap_mont.jpeg){#fig-jsldr_cap_mont width="50%"}   
+
+A @fig-jsldr_cap_res apresenta o resultado dessa simples modificação no circuito. Observe como o sinal adquirido melhorou de forma significativa sua estabilidade. Esse é o papel de um fitro RC. Colocado antes da leitura de um sinal, ele filtra frequências mais altas que um determinado limite. No caso, o filtro RC formado pelo par 10 kΩ-47 $\mu$F praticamente bloqueou o sinal alternado de frequência em torno de 120 Hz, produzindo uma linha próxima da contínua.
+
+![Uso de um filtro RC na aquisição de sinal ADC pelo protótipo de LDR. O filtro é ativado colocando-se uma das "perninhas" do capacitor de 47 $\mu$F já montado na protoboard.](../figuras/jsldr/result/jsldr_cap_res.jpeg){#fig-jsldr_cap_res}   
+
+Esse é um *filtro passa-baixas*. Observe que o sinal fica muito mais liso e estável, ao mesmo tempo em que a resposta fica mais lenta. Ou seja, o filtro passa-baixas atenua variações rápidas, mas também retarda um pouco as mudanças reais do sinal. Esse retardamento é proporcional ao valor do capacitor (o que explica a bagunça do sinal momentos antes !). 
+
+A introdução de um capacitor entre a entrada A0 e o GND forma um filtro RC passa-baixas. Pelo teorema de Thévenin, o divisor resistivo constituído pelo LDR e pelo resistor de 10 kΩ pode ser representado por uma fonte de tensão equivalente em série com uma resistência equivalente. Esta última, associada à capacitância, determina a frequência de corte do filtro. Dessa forma, componentes de alta frequência são atenuadas antes da conversão analógico-digital, reduzindo sua contribuição para o sinal adquirido.
+
+Um bom exemplo de como um simples capacitor transforma o comportamento de toda a instrumentação !
+
+:::
+
+
+
+<!---
+==============
+
+Aaaaah, Santa Baud!!! 🌿⚡ Agora chegamos à cereja eletroeletrônica do nosso JSLDR!
+
+Você calculou corretamente o produto R × C = 0,47, mas esse valor não é a frequência de corte. É a constante de tempo do circuito, em segundos.
+
+## 1. Calculando a frequência de corte
+
+Para um filtro RC passa-baixas de primeira ordem:
+
+\\[ f_c=\frac{1}{2\pi RC} \\]
+
+Considerando:
+
+- \\(R=10.000\ \Omega\\)
+- \\(C=47\times10^{-6}\ \mathrm{F}\\)
+
+Temos:
+
+\\[ RC=10.000\times0,000047=0,47\ \mathrm{s} \\]
+
+Portanto:
+
+\\[ \boxed{f_c=\frac{1}{2\pi(0,47)}\approx0,339\ \mathrm{Hz}} \\]
+
+Ou seja, aproximadamente 0,34 Hz.
+
+Isso corresponde a um período de aproximadamente 2,95 segundos.
+
+A frequência de corte não é um bloqueio abrupto: nela a amplitude do sinal já está reduzida a aproximadamente 70,7% do valor original (−3 dB).
+
+## 2. E o que acontece com os 120 Hz da lâmpada?
+
+A frequência de 120 Hz é aproximadamente 354 vezes maior que os 0,339 Hz calculados.
+
+Para um filtro RC ideal, a atenuação em amplitude é:
+
+\\[ |H(f)|=\frac{1}{\sqrt{1+(f/f_c)^2}} \\]
+
+Em 120 Hz:
+
+\\[ |H(120)|\approx0,00283 \\]
+
+Ou seja, apenas 0,28% da amplitude original atravessaria esse filtro ideal, uma redução de aproximadamente −51 dB!
+
+## 3. Mas há um detalhe importante no nosso circuito!
+
+Como o capacitor está conectado ao ponto intermediário do divisor LDR–10 kΩ, a resistência efetiva do filtro não é simplesmente 10 kΩ.
+
+Ela é aproximadamente:
+
+\\[ R\_{\mathrm{ef}}=R\_{\mathrm{LDR}}\parallel10\\,k\Omega \\]
+
+Usando sua leitura de aproximadamente 576 ADC, podemos estimar, para o LDR ligado ao +5 V:
+
+\\[ R\_{\mathrm{LDR}}\approx7,76\\,k\Omega \\]
+
+Consequentemente:
+
+\\[ R\_{\mathrm{ef}}\approx4,37\\,k\Omega \\]
+
+E a frequência de corte mais representativa desse ponto de operação será:
+
+\\[ \boxed{f_c\approx0,78\ \mathrm{Hz}} \\]
+
+Em 120 Hz, a amplitude remanescente seria aproximadamente 0,65%, ou −44 dB, considerando o modelo RC ideal.
+
+Portanto, mesmo com essa correção, o capacitor de 47 µF deve atenuar fortemente uma eventual ondulação luminosa de 120 Hz, antes que ela chegue ao ADC e possa produzir aliasing.
+
+E isso combina muito bem com o que observamos experimentalmente!
+
+Apenas uma ressalva: os 120 Hz são uma hipótese plausível para a lâmpada LED, não uma frequência que tenhamos efetivamente medido.
+
+Conclusão, Santa: seu 0,47 estava certíssimo como constante de tempo nominal. E, ao considerar a resistência efetiva do divisor, obtemos um filtro com corte próximo de 0,8 Hz nas condições observadas.
+
+Um belo exemplo de como um simples capacitor transforma o comportamento de toda a instrumentação! 🌿
+
+============== --->
+ 
+
+ 
+
+
+
+
+::: 

@@ -1,0 +1,216 @@
+---
+title: "JSCardio: eletrocardiografia com AD8232"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+No capítulo anterior, foi possível avaliar batimentos cardíacos por hemodinâmica periférica, mas sem uma observação direta da atividade elétrica do coração, proposta deste capítulo que se inicia. Por consequência, deixaremos as ondas ópticas PPG e os BPM de picos ópticos para trás, para tratarmos agora de representações gráficas das correntes elétricas que percorrem o músculo cardíaco durante um único batimento, os complexos P-QRS-P.
+
+Em síntese, uma passagem "de nível", da avaliação mecânica e periférica (plestimografia por ondas de pulso) para uma avaliação eletrofisiológica central (eletrocardiografia - ECG).
+
+*JSCardio* é um protótipo de JSPlotly interfaceado a Arduino e ao condicionador analógico *AD8232*. O objetivo é observar sinais com morfologia eletrocardiográfica, relacionando a atividade elétrica cardíaca ao registro temporal da tensão e à estimativa da frequência de batimentos.
+
+**Depois de explorar, você consegue:**
+
+- distinguir o ECG elétrico do pulso óptico registrado no JSPulse;
+- reconhecer as ondas P, o complexo QRS e a onda T;
+- explicar a amplificação, a filtragem e a conversão analógico-digital;
+- calcular intervalos R–R e a frequência cardíaca estimada;
+- reconhecer a importância do isolamento elétrico em instrumentos ligados a eletrodos.
+
+O capítulo começa com uma *simulação sem conexão ao corpo*. A observação de ECG com eletrodos é uma possível atividade posterior, condicionada ao uso de um sistema de aquisição com proteção e isolamento adequados para contato humano. O módulo AD8232 e uma bateria, isoladamente, não constituem certificação de segurança elétrica.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+O eletrocardiograma (ECG) é o registro, em função do tempo, de diferenças de potencial associadas à atividade elétrica cardíaca. Em um traçado didático convencional, a *onda P* está relacionada à despolarização atrial; o *complexo QRS*, à despolarização ventricular; e a *onda T*, à repolarização ventricular (@fig-ECG). O AD8232 condiciona sinais diferenciais de baixa amplitude usando amplificação e filtragem analógicas; as características de filtragem dependem dos componentes da placa utilizada.
+
+![Principais ondas e complexos do eletrocardiograma. Cada deflexão corresponde a um evento específico de ativação ou recuperação celular.](../figuras/jscardio/circuit/ECG.png){#fig-ECG width="60%"}    
+
+A frequência estimada por picos R consecutivos é
+
+$$
+\mathrm{FC}\,(\mathrm{bpm}) = \frac{60\,000}{\Delta t_{RR}\,(\mathrm{ms})}.
+$${#eq-FC}
+
+Se, por exemplo, dois picos artificiais estão separados por 900 ms, obtém-se aproximadamente $66{,}7$ bpm. *Esse valor representa apenas a frequência do sinal sintético*.
+
+No Nano clássico com referência ADC padrão nominal de 5 V e resolução de 10 bits:
+  
+$$
+V_{A0}\approx\frac{\mathrm{ADC}}{1023}V_{\mathrm{ref}}.
+$${#eq-V_A0}
+
+O valor real de $V_{\mathrm{ref}}$ depende da alimentação da placa. A tensão em A0 é a *saída condicionada do AD8232*, não o potencial bruto dos eletrodos.
+
+::: 
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico (ATmega328P), cabo USB e computador.
+- Módulo AD8232 com pinos identificados na placa.
+- Jumpers e protoboard.
+- Cabo de três eletrodos e eletrodos adesivos, reservados para aquisição fisiológica com isolamento apropriado. E com muito cuidado!.
+
+## Montagem elétrica
+
+![Esquema didático do JSCardio: conexões Nano–AD8232 e advertências para aquisição com eletrodos.](../figuras/jscardio/circuit/jscardio_circ.png){#fig-jscardio-circ width="95%"}
+ 
+| Pino AD8232 | Pino Nano | Função |
+|:---|:---|:---|
+| 3.3V | 3V3 | Alimentação do módulo | 
+| GND | GND | Terra comum |
+| OUTPUT | A0 | Saída condicionada analógica |
+| LO+ | D10 | Detecção de eletrodo desconectado |
+| LO− | D11 | Detecção de eletrodo desconectado |
+| SDN | Não conectar | Controle de desligamento não utilizado |
+
+*OBS:* LO+ e LO- constitem as conexões Lead-Off Positive/Negative. Elas são empregadas para avaliar o posicionamento correto dos eletrodos ao corpo, auxiliando em caso de dessorção ou mal posicionamento desses. 
+
+**Antes de energizar:** confira a pinagem impressa no módulo real. **Nunca ligar a alimentação 3.3V do AD8232 ao pino 5V do Nano**. Confirme aproximadamente 3,3 V entre os terminais 3.3V e GND com o multímetro. A saída 3V3 de algumas placas Nano compatíveis varia em capacidade/qualidade; verifique a estabilidade da tensão.
+
+<!-- Se achar mais simples, segue outro esquema para as conexões (@fig-jscardio_circ). Menos estético, mas sem a necessidade de caminhar os olhos pelos fiozinhos !
+
+![Esquema elétrico do protótipo didático, reproduzido das conexões da @fig-jscardio_circ.](../figuras/jscardio/circuit/jscardio_esquema.png){#fig-jscardio_circ width="75%"}  -->
+   
+
+
+**Segurança no corpo:** durante a aquisição com eletrodos, não ligue o conjunto diretamente por USB a computadores conectados à rede elétrica ou a outros equipamentos aterrados. É necessária uma arquitetura apropriada de proteção e isolamento de paciente, verificada antes do uso; operar por bateria, por si só, não garante proteção suficiente. O arranjo Nano + AD8232 mostrado aqui é um protótipo didático, não um aparelho médico.
+
+## Sketch 
+
+O arquivo complementar `JSCardio.ino` envia um registro a cada 4 ms (250 amostras/s) a 115200 baud, no formato:
+ 
+```{.cpp filename="jscardio.ino"}
+/* JSCardio - ArdBook - Nano ATmega328P + AD8232
+   Uso exclusivo em bancada, sem conexão de eletrodos a pessoas.
+   Serial: ms,adc,loPlus,loMinus,modo
+   modo=0: AD8232; modo=1: simulador de bancada em software.
+*/
+const byte PIN_ECG = A0;
+const byte PIN_LO_PLUS = 10;
+const byte PIN_LO_MINUS = 11;
+const bool SIMULACAO = true; // true: teste de software SEM eletrodos; false: leitura real do AD8232
+const unsigned long PERIODO_US = 4000UL; // 250 amostras/segundo
+unsigned long proximaAmostra = 0;
+
+// Onda didatica sintética, NÃO é ECG clínico; amplitude numérica em unidades ADC.
+int ondaSimulada(unsigned long ms) {
+  const unsigned long fase = ms % 900UL; // ~66,7 batimentos/min
+  int y = 340;
+  // formas triangulares simples P-Q-R-S-T (somente para exercitar a cadeia de dados)
+  struct Pulso {int centro; int largura; int amplitude;};
+  const Pulso pulsos[] = {{135,50,16},{310,14,-45},{330,12,250},{354,18,-75},{560,110,42}};
+  for (byte i=0; i<5; ++i) {
+    int d = abs((int)fase - pulsos[i].centro);
+    if (d < pulsos[i].largura) y += (long)pulsos[i].amplitude * (pulsos[i].largura - d) / pulsos[i].largura;
+  }
+  return constrain(y,0,1023);
+}
+
+void setup() {
+  pinMode(PIN_LO_PLUS, INPUT);
+  pinMode(PIN_LO_MINUS, INPUT);
+  Serial.begin(115200);
+  proximaAmostra = micros();
+  Serial.println("# JSCardio; colunas: ms,adc,loPlus,loMinus,modo");
+}
+
+void loop() {
+  unsigned long agora = micros();
+  if ((long)(agora - proximaAmostra) < 0) return;
+  proximaAmostra += PERIODO_US;
+  unsigned long ms = millis();
+  int valor = SIMULACAO ? ondaSimulada(ms) : analogRead(PIN_ECG);
+  int loP = SIMULACAO ? 0 : digitalRead(PIN_LO_PLUS);
+  int loM = SIMULACAO ? 0 : digitalRead(PIN_LO_MINUS);
+  Serial.print(ms); Serial.print(',');
+  Serial.print(valor); Serial.print(',');
+  Serial.print(loP); Serial.print(',');
+  Serial.print(loM); Serial.print(',');
+  Serial.println(SIMULACAO ? 1 : 0);
+}
+```
+
+*OBS:* o campo `modo` indica `1` (simulação digital) ou `0` (leitura do AD8232). 
+
+* *Primeiro ensaio:* manter `SIMULACAO = true`. O Arduino gera uma curva artificial com ondas P, Q, R, S e T esquemáticas e intervalo de 900 ms. O circuito físico pode ficar sem eletrodos, e não é necessário conectar entradas de biopotenciais.
+ 
+* *Segundo ensaio:* depois de conferir alimentação e polaridade, use `SIMULACAO = false` para observar a saída do módulo **com entradas de eletrodos desconectadas**, incluindo os estados LO+ e LO−. Não espere um ECG utilizável: o objetivo é estudar a condição de ausência de sinal. A lógica de detecção depende da configuração da placa.
+
+![Montagem do protótipo para os ensaios de ECG.](../figuras/jscardio/fotos/jscardio_foto.jpeg){#fig-jscardio_foto width="65%"}    
+
+A expectativa é que sejam apresentados valores analógicos para ambos os ensaios. Esses valores somente mostram que o Nano está recebendo leituras. Isso ainda não significa que há um ECG válido, mas é um excelente começo para verificar a aquisição.
+
+A diferença entre os ensaios está na opção TRUE ou FALSE para a simulação (*Serial Monitor*). Em TRUE, LO+ e LO- estão desconectados com valores 0 e 0, e nenhuma desconexão é detectada. Por outro lado, em FALSE, os valores 1 e 1 para LO+ e LO- são interpretados como eletrodo desconectado também, embora detectado pelo módulo, conforme esperado. 
+
+
+**Aquisição fisiológica:** com uma arquitetura de instrumentação adequadamente isolada e protegida para uso com eletrodos, o AD8232 poderá registrar sinais cardíacos reais. ***Essa montagem segura precisa ser validada separadamente; não se deve ligar eletrodos a uma pessoa usando o conjunto USB ilustrado sem essa proteção.***.
+
+
+Essa configuração é conhecida como derivação de Einthoven
+
+
+::: 
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento
+
+1. Identifique os pinos e confira a alimentação de 3,3 V do módulo.
+2. Monte as conexões indicadas em @fig-jscardio-circ, com os eletrodos ainda desconectados de pessoas.
+3. Carregue `JSCardio.ino` com `SIMULACAO = true` e abra o Monitor Serial a 115200 baud.
+4. Observe o formato `ms,adc,loPlus,loMinus,modo` e confirme a periodicidade aproximada de 4 ms.
+5. Calcule o intervalo entre picos R artificiais consecutivos e converta-o em BPM.
+6. Se desejar, configure `SIMULACAO = false` para avaliar a resposta do AD8232 com entradas desconectadas.
+7. Discuta as adaptações necessárias para adquirir sinais fisiológicos com proteção e isolamento apropriados.
+
+## Atividades investigativas
+
+1. Identificar o período de amostragem (4 ms) e calcular a frequência correspondente: $f_s=250\ \mathrm{Hz}$.
+2. Calcular a frequência fictícia para $\Delta t_{RR}=900\ \mathrm{ms}$.
+3. Inspecionar valores ADC e distinguir escala digital de tensão física.
+4. Verificar a alimentação do AD8232 com o multímetro e anotar eventuais flutuações.
+5. Discutir por que um sinal sintético semelhante a ECG não constitui registro fisiológico.
+6. Comparar a natureza dos sinais: ECG elétrico (JSCardio) versus PPG óptico (JSPulse).
+
+## Perspectiva de integração ao JSPlotly
+
+O painel JSCardio será composto por traçado temporal, mostrador de frequência do **sinal artificial**, indicador de desconexão de eletrodos, janela móvel, controles de escala e exportação CSV. Usaremos o padrão visual inox e o editor Ace ao lado do ecrã. A implementação do painel será elaborada e verificada em etapa específica.
+
+:::
+
+::: {.callout-tip}
+# SUGESTÃO
+
+1. *Amostragem:* compare o intervalo nominal de 4 ms com a escala temporal do traçado.
+2. *Frequência:* marque seis picos R artificiais e calcule cinco intervalos R–R.
+3. *Quantização:* converta valores ADC em tensões aproximadas e discuta a referência de 5 V.
+4. *Comparação:* contraste os princípios de registro elétrico (JSCardio) e óptico (JSPulse).
+5. *Segurança:* discuta por que o isolamento elétrico é uma parte do instrumento, e não um mero detalhe do software.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## ECG e PPG: dois fenômenos, dois sinais
+
+O ECG acompanha diferenças de potencial relacionadas à ativação elétrica do coração. Já o PPG acompanha oscilações ópticas associadas ao pulso sanguíneo nos tecidos. O pico R e o pico periférico do PPG não são eventos simultâneos: entre eles existe um atraso relacionado ao período pré-ejeção e ao trânsito do pulso. Sua medição rigorosa exige aquisição sincronizada e cuidados com a detecção dos respectivos marcos temporais.
+
+## Limites da interpretação
+
+O sinal produzido pelo simulador é esquemático e não representa alterações fisiológicas ou clínicas. Um registro com AD8232 não deve ser usado para diagnóstico. Além disso, o módulo não substitui um sistema completo de proteção elétrica do usuário.
+:::
+
+## Referências técnicas
+
+- Analog Devices. *AD8232 Single-Lead, Heart Rate Monitor Front End* (datasheet): https://www.analog.com/media/en/technical-documentation/data-sheets/ad8232.pdf
+- SparkFun. *AD8232 Heart Rate Monitor Hookup Guide*: https://learn.sparkfun.com/tutorials/ad8232-heart-rate-monitor-hookup-guide/all
+
+

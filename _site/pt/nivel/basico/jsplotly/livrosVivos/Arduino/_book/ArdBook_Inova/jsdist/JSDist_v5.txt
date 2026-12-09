@@ -1,0 +1,284 @@
+// ============================================================
+// ArdBook — Capitulo 3 — JSDist v5
+// Arduino Nano + HC-SR04 | TRIG D9 | ECHO D10 | 115200 baud
+// Ecrã + Ace lado a lado; aquisicao continua SEM calibracao.
+// ============================================================
+(async function () {
+  'use strict';
+
+  const plot = document.getElementById('grafico');
+  if (!plot || !window.Plotly) {
+    alert('JSDist: nao encontrei #grafico ou Plotly.');
+    return;
+  }
+
+  // Limpa uma instancia anterior, se houver.
+  if (window.JSDist?.dispose) await window.JSDist.dispose();
+  document.getElementById('jsdist-bar')?.remove();
+  document.getElementById('jsdist-style')?.remove();
+  const oldWrap = document.getElementById('jsdist-wrap');
+  if (oldWrap?.contains(plot)) {
+    oldWrap.parentNode.insertBefore(plot, oldWrap);
+    oldWrap.remove();
+  }
+
+  const style = document.createElement('style');
+  style.id = 'jsdist-style';
+  style.textContent = `
+    #jsdist-wrap {box-sizing:border-box;display:flex;flex-direction:column;
+      flex:1 1 0;width:100%;max-width:100%;min-width:0;overflow:hidden}
+    #jsdist-wrap #grafico {box-sizing:border-box;width:100%;max-width:100%;min-width:0}
+    #jsdist-bar {box-sizing:border-box;width:100%;display:flex;flex-wrap:wrap;
+      align-items:center;gap:6px;padding:7px;margin-bottom:5px;
+      background:#f3f7fc;border:1px solid #dbe4ef;border-radius:7px;
+      font:12px Arial,sans-serif}
+    #jsdist-bar button {border:0;border-radius:5px;padding:6px 8px;
+      background:#1762a6;color:white;cursor:pointer}
+    #jsdist-bar button:disabled {opacity:.5;cursor:default}
+    #jsdist-bar input {width:58px;min-width:0;padding:5px 3px;
+      border:1px solid #bdc9d6;border-radius:4px}
+    #jsdist-bar .jd-value {font-size:19px;font-weight:bold;color:#155fa4}
+    #jsdist-bar .jd-meta {font-size:11px;color:#526376}
+  `;
+  document.head.appendChild(style);
+
+  const wrap = document.createElement('div');
+  wrap.id = 'jsdist-wrap';
+  plot.parentElement.insertBefore(wrap, plot);
+
+  const bar = document.createElement('div');
+  bar.id = 'jsdist-bar';
+  bar.innerHTML = `
+    <button id="jd-connect">Conectar</button>
+    <button id="jd-disconnect" disabled>Desconectar</button>
+    <span id="jd-status" class="jd-meta">● Desconectado</span>
+    <span id="jd-value" class="jd-value">— cm</span>
+    <span class="jd-meta">Régua (cm):</span>
+    <input id="jd-r1" type="number" step="any" value="10">
+    <button id="jd-p1">Ponto 1</button>
+    <input id="jd-r2" type="number" step="any" value="30">
+    <button id="jd-p2">Ponto 2</button>
+    <button id="jd-reset">Zerar</button>
+    <span id="jd-eq" class="jd-meta">Sem calibração</span>
+    <span id="jd-serial" class="jd-meta"
+      style="flex-basis:100%;overflow-wrap:anywhere">Serial: aguardando dados</span>`;
+  wrap.append(bar, plot);
+
+  const $ = id => document.getElementById(id);
+  let port = null, reader = null, running = false, disposed = false;
+  let session = 0, buffer = '', firstTime = null, last = NaN;
+  let p1 = null, p2 = null, a = 1, b = 0, calibrated = false;
+  let plotBusy = false, plotReady = false;
+  let width = 0;
+  let pendingT = [], pendingRaw = [], pendingCal = [];
+  let histT = [], histRaw = [], histCal = [];
+  const MAX_POINTS = 300;
+  const $value = $('jd-value');
+
+  const w = () => Math.max(250, Math.floor(wrap.clientWidth || 500));
+  const traces = [
+    {x:[],y:[],name:'Bruta',type:'scatter',mode:'lines+markers',
+     line:{color:'#2563eb',width:2},marker:{size:4}},
+    {x:[],y:[],name:'Calibrada',type:'scatter',mode:'lines+markers',
+     line:{color:'#ea580c',width:2,dash:'dot'},marker:{size:4},
+     visible:false}
+  ];
+  const layout = {
+    title:{text:'JSDist — distância × tempo',font:{size:15}},
+    autosize:false,width:w(),height:390,
+    margin:{l:56,r:14,t:50,b:58},
+    xaxis:{title:'Tempo (s)',automargin:true},
+    yaxis:{title:'Distância (cm)',rangemode:'tozero',automargin:true},
+    legend:{orientation:'h',x:0,y:1.12},showlegend:true,
+    paper_bgcolor:'#fff',plot_bgcolor:'#fff'
+  };
+  const config = {responsive:false,displaylogo:false};
+
+  // Uma única operacao Plotly por vez. Nunca redesenha tudo a cada leitura.
+  const ready = Plotly.newPlot(plot, traces, layout, config)
+    .then(() => {plotReady = true; width = w();})
+    .catch(e => console.error('JSDist: erro ao criar grafico:',e));
+
+  function receiveLine(line) {
+    line = line.trim();
+    if (!line || disposed) return;
+    $('jd-serial').textContent = 'Serial: ' + line.slice(0,110);
+    if (/sem eco/i.test(line)) {
+      $value.textContent = 'Sem eco';
+      return;
+    }
+    // Exemplo: Echo: 326 us   Distancia: 5.6 cm
+    const match = line.match(/dist[aâ]ncia\s*:\s*(-?\d+(?:[.,]\d+)?)/i);
+    let distance = match ? Number(match[1].replace(',','.')) : NaN;
+    if (!Number.isFinite(distance) && /^\d+(?:[.,]\d+)?$/.test(line)) {
+      distance = Number(line.replace(',','.'));
+    }
+    if (!Number.isFinite(distance) || distance <= 0 || distance > 500) return;
+
+    last = distance;
+    const now = performance.now();
+    if (firstTime === null) firstTime = now;
+    const t = (now - firstTime)/1000;
+    const corrected = a*distance+b;
+
+    // Dados chegam IMEDIATAMENTE; calibracao apenas altera a segunda curva.
+    pendingT.push(t);
+    pendingRaw.push(distance);
+    pendingCal.push(corrected);
+    histT.push(t);
+    histRaw.push(distance);
+    histCal.push(corrected);
+    if (histT.length > MAX_POINTS) {
+      histT.shift();histRaw.shift();histCal.shift();
+    }
+    $value.textContent = (calibrated ? corrected : distance).toFixed(1)+' cm';
+  }
+
+  // Atualiza continuamente, a cada 200 ms, sem bloquear a recepcao.
+  async function flush() {
+    if (disposed || !plotReady || plotBusy) return;
+    const size = w();
+    if (!pendingT.length && size === width) return;
+    plotBusy = true;
+    try {
+      if (pendingT.length) {
+        // Copias independentes: o recebimento continua durante o Plotly.
+        const t = pendingT.splice(0);
+        const raw = pendingRaw.splice(0);
+        const cal = pendingCal.splice(0);
+        await Plotly.extendTraces(plot,
+          {x:[t,t],y:[raw,cal]},[0,1],MAX_POINTS);
+      }
+      if (size !== width) {
+        await Plotly.relayout(plot,{width:size});
+        width = size;
+      }
+    } catch (e) {
+      console.error('JSDist: atualizacao grafica:',e);
+    } finally {
+      plotBusy = false;
+    }
+  }
+  const timer = setInterval(flush,200);
+
+  async function disconnect() {
+    running = false;
+    ++session;
+    const r = reader; reader = null;
+    try {if (r) await r.cancel();} catch (_) {}
+    try {if (r) r.releaseLock();} catch (_) {}
+    const p = port; port = null;
+    try {if (p) await p.close();} catch (_) {}
+    if (!disposed) {
+      $('jd-connect').disabled = false;
+      $('jd-disconnect').disabled = true;
+      $('jd-status').textContent = '● Desconectado';
+      $('jd-status').style.color = '#526376';
+    }
+  }
+
+  async function connect() {
+    if (!navigator.serial) {
+      alert('Web Serial exige Chrome/Edge e HTTPS ou localhost.');
+      return;
+    }
+    const token = ++session;
+    try {
+      port = await navigator.serial.requestPort();
+      if (token !== session || disposed) return;
+      await port.open({baudRate:115200});
+      running = true;
+      buffer = '';
+      $('jd-connect').disabled = true;
+      $('jd-disconnect').disabled = false;
+      $('jd-status').textContent = '● Conectado';
+      $('jd-status').style.color = '#16803c';
+      $('jd-serial').textContent = 'Serial: esperando mensagem...';
+      reader = port.readable.getReader();
+      const decoder = new TextDecoder();
+      while (running && token === session && !disposed) {
+        const {value,done} = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value,{stream:true});
+        const lines = buffer.split(/\r\n|\n|\r/);
+        buffer = lines.pop() || '';
+        for (const line of lines) receiveLine(line);
+      }
+    } catch (e) {
+      if (!disposed) $('jd-serial').textContent = 'Serial: '+e.message;
+      console.error('JSDist Serial:',e);
+    } finally {
+      if (token === session && !disposed) await disconnect();
+    }
+  }
+
+  async function updateCalibrationView() {
+    await ready;
+    while (plotBusy) await new Promise(resolve => setTimeout(resolve,30));
+    plotBusy = true;
+    try {
+      // Recalcula a curva historica. A curva bruta nunca muda.
+      histCal = histRaw.map(v => a*v+b);
+      // Os pontos pendentes ja estao no historico completo.
+      pendingT=[]; pendingRaw=[]; pendingCal=[];
+      await Plotly.restyle(plot,{
+        y:[histCal.slice()],
+        visible:calibrated
+      },[1]);
+      if (Number.isFinite(last)) {
+        $value.textContent = (calibrated ? a*last+b : last).toFixed(1)+' cm';
+      }
+    } finally {
+      plotBusy = false;
+    }
+  }
+
+  function capture(i) {
+    const reference = Number($('jd-r'+(i+1)).value);
+    if (!Number.isFinite(last) || !Number.isFinite(reference) || reference<=0) {
+      alert('Primeiro obtenha uma leitura e informe a distancia real.');
+      return;
+    }
+    const point = {measured:last, real:reference};
+    if (i===0) p1=point; else p2=point;
+    if (!p1 || !p2) {
+      $('jd-eq').textContent = 'Ponto '+(i+1)+' capturado';
+      return;
+    }
+    const dx = p2.measured-p1.measured;
+    if (Math.abs(dx)<0.1) {
+      alert('Posicione o objeto em duas distancias diferentes.');
+      if (i===0) p1=null; else p2=null;
+      return;
+    }
+    const slope = (p2.real-p1.real)/dx;
+    if (slope<=0) {
+      alert('A inclinacao seria negativa. Confira os pontos.');
+      if (i===0) p1=null; else p2=null;
+      return;
+    }
+    a=slope;
+    b=p1.real-a*p1.measured;
+    calibrated=true;
+    $('jd-eq').textContent =
+      'd = '+a.toFixed(3)+' × bruta '+(b<0?'− ':'+ ')+Math.abs(b).toFixed(2)+' cm';
+    updateCalibrationView().catch(console.error);
+  }
+
+  $('jd-connect').onclick = connect;
+  $('jd-disconnect').onclick = disconnect;
+  $('jd-p1').onclick = () => capture(0);
+  $('jd-p2').onclick = () => capture(1);
+  $('jd-reset').onclick = () => {
+    p1=null;p2=null;a=1;b=0;calibrated=false;
+    $('jd-eq').textContent = 'Sem calibração';
+    updateCalibrationView().catch(console.error);
+  };
+
+  async function dispose() {
+    disposed = true;
+    clearInterval(timer);
+    await disconnect();
+  }
+  window.JSDist = {disconnect,dispose};
+})();

@@ -1,0 +1,278 @@
+---
+title: "JSVolt: voltimetria digital e instrumentação virtual"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O JSVolt é um protótipo educacional de voltímetro de corrente contínua com Arduino Nano clássico (ATmega328P), Web Serial e JSPlotly. Utiliza o ADS1115 externo, adquirido para as atividades de instrumentação. O mensurando é a diferença de potencial entre a entrada e a referência comum. O painel frontal virtual, inspirado em instrumentos de bancada e no LabVIEW, integra indicadores digitais, ponteiro analógico, controle rotativo e gráficos científicos.
+
+**Depois de explorar, você consegue:**
+
+- medir tensões contínuas e compreender a função de um ADC;
+- distinguir resolução nominal, repetibilidade, sensibilidade e exatidão;
+- calibrar um voltímetro com duas referências;
+- operar um painel virtual e distinguir escala de visualização de faixa elétrica;
+- investigar o ganho programável e a resolução nominal do ADS1115.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Diferença de potencial e digitalização
+
+A diferença de potencial elétrico entre dois pontos é a energia potencial elétrica por unidade de carga. Sua unidade é o volt (J/C). Um voltímetro é ligado em paralelo aos pontos de interesse. Idealmente, sua impedância de entrada seria infinita; na prática, a conexão modifica o circuito em alguma medida.
+
+## ADS1115
+
+O ADS1115 é um conversor delta-sigma com multiplexador, amplificador de ganho programável e comunicação I²C. Nesta montagem utilizamos AIN0 em modo single-ended, alimentação de 5 V e ganho configurado para fundo de escala bipolar de ±4,096 V. O código é assinado; para entradas positivas utilizam-se nominalmente os códigos 0 a 32767. A conversão é
+
+$$
+q_A=\frac{4,096}{32768}=0,000125\;\mathrm{V},\qquad V_A=D_Aq_A.
+$$ {#eq-jsvolt-ads}
+
+O passo nominal é 125 µV, sem implicar exatidão equivalente nem 16 bits positivos em modo single-ended. Pequenos códigos negativos próximos de zero podem decorrer de offset e ruído. A faixa do PGA não autoriza tensões externas aos limites de alimentação. Neste capítulo, restringimos a entrada do ADS1115 a 0–4,0 V no ganho padrão. Para ganhos maiores, mantenha a entrada abaixo do fundo de escala selecionado.
+
+## Carregamento do circuito
+
+Para uma fonte equivalente de Thévenin, com tensão $V_s$, resistência $R_s$ e impedância resistiva de entrada $R_{in}$, temos
+
+$$
+V_m=V_s\frac{R_{in}}{R_s+R_{in}}.
+$$ {#eq-jsvolt-load}
+
+O modelo é simplificado: entradas de ADC podem apresentar comportamento dinâmico de amostragem. Fontes de baixa impedância favorecem a aquisição; considere a impedância de entrada do ADS1115, que varia com o ganho. Um buffer pode reduzir o carregamento, respeitando seus próprios limites elétricos.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+| Componente | Especificação |
+|---|---|
+| Arduino | Nano clássico, 5 V, ATmega328P |
+| ADC externo | ADS1115 clássico, endereço 0x48 |
+| Fonte de teste | Pilha AA isolada ou potenciômetro de 10 kΩ |
+| Outros | Protoboard, jumpers, multímetro |
+| Filtro RC opcional | Resistor de 4,7 kΩ e capacitor de 100 µF |
+
+## Montagem com ADS1115
+
+| ADS1115 | Nano ou fonte |
+|---|---|
+| VDD/VCC | 5V (módulo compatível) |
+| GND | GND comum e negativo da pilha |
+| SDA | A4 |
+| SCL | A5 |
+| ADDR | GND (endereço 0x48) |
+| AIN0 | Positivo da pilha |
+| ALRT, AIN1–3 | Não conectados |
+
+![Montagem funcional do JSVolt com ADS1115 e referência comum.](../figuras/jsvolt/circuit/jsvolt_ads1115.png){#fig-jsvolt-ads width="100%"}
+
+Confirme os nomes dos terminais na placa real. A ordem física varia entre fabricantes. Não conecte duas fontes de alimentação diretamente entre si. Nunca utilize rede elétrica, fontes não isoladas, baterias de tensão elevada ou entradas negativas. O knob virtual não fornece proteção contra sobretensão. Para gerar uma tensão ajustável, conecte as extremidades de um potenciômetro de 10 kΩ entre GND e uma fonte DC isolada de até 3 V; ligue o cursor à entrada do ADC e una as referências comuns.
+
+## Sketch
+
+Instale **Adafruit ADS1X15** e suas dependências pelo gerenciador de bibliotecas do Arduino IDE. O protocolo serial a 115200 baud envia `t,adc,fonte,fsr`, isto é, tempo em segundos, código inteiro, identificador ADS e fundo de escala positivo em volts. O painel utiliza esse último campo para converter automaticamente os códigos. O ganho é configurado no sketch, não pelo knob visual.
+
+```{.cpp filename="JSVolt_ADS1115.ino"}
+// JSVolt - Nano + ADS1115 (biblioteca Adafruit ADS1X15)
+#include <Wire.h>
+#include <Adafruit_ADS1X15.h>
+Adafruit_ADS1115 ads;
+// Altere apenas GANHO; computeVolts fornece o fator correspondente.
+const adsGain_t GANHO = GAIN_ONE;
+unsigned long anterior = 0;
+void setup() {
+  Serial.begin(115200);
+  if (!ads.begin(0x48)) {
+    Serial.println(F("ERRO: ADS1115 ausente"));
+    while (true) delay(1000);
+  }
+  ads.setGain(GANHO);
+  ads.setDataRate(RATE_ADS1115_128SPS);
+  Serial.println(F("t,adc,fonte,fsr"));
+}
+void loop() {
+  unsigned long agora = millis();
+  if (agora - anterior < 100) return;
+  anterior = agora;
+  int16_t adc = ads.readADC_SingleEnded(0);
+  Serial.print(agora / 1000.0, 3);
+  Serial.print(','); Serial.print(adc); Serial.print(F(",ADS,"));
+  Serial.println(ads.computeVolts(16384) * 2.0f, 3);
+}
+```
+
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel JSPlotly
+
+Carregue [JSVolt](../apps/JSVolt.js) no Ace e pressione *Add*. O painel é inserido após a área do editor, quando identificada. Utilize um navegador com Web Serial (Chromium em HTTPS ou localhost). Feche o monitor serial e pressione **Conectar USB**. O indicador LED verde sinaliza a abertura da porta; dados válidos aparecem no display. Sem conexão, o painel permanece sem dados.
+
+O painel apresenta tensão digital, código ADC, passo nominal, média, desvio-padrão amostral, mínimo e máximo das últimas 20 leituras. O indicador analógico acompanha a tensão corrigida. O knob pode ser manipulado pelo mouse, toque ou teclas direcionais: escolha 0,1; 0,5; 1; 2 ou 5 V de escala visual. A escala afeta o gráfico e o ponteiro, não o ADC. O aviso de fora de escala não indica necessariamente saturação elétrica. Autoescala escolhe a menor escala disponível que acomoda o máximo recente. Valores negativos ou acima da escala continuam armazenados e podem ser inspecionados no CSV.
+
+A chave Aquisição ON/OFF permite pausar o registro local sem interromper o firmware. A janela temporal pode ser de 10, 30 ou 60 s. Limpar remove os dados e as capturas pendentes, mantendo a calibração aplicada. A troca de sessão ou ganho reinicia dados e calibração. Exportar CSV salva até 20000 registros recentes; Exportar HTML gera um relatório com gráfico da janela exibida e dados. Uma mudança de ganho inicia nova série e invalida a calibração anterior. Exporte os dados antes de mudar de ganho. HOLD congela apenas a indicação digital; REL subtrai uma referência capturada do display. O ponteiro, o gráfico e as estatísticas permanecem absolutos. O seletor de visualização alterna tendência temporal e histograma; este utiliza os dados da janela temporal.
+
+## Calibração instrumental
+
+Escolha duas tensões estáveis e bem separadas dentro da faixa permitida. Registre o valor medido simultaneamente no multímetro no campo Ref. 1. Aguarde 20 novas leituras estáveis e pressione Capturar 1. Repita para Ref. 2 e Capturar 2. Pressione **Aplicar = Add**. O painel calcula
+
+$$
+a=\frac{V_{r2}-V_{r1}}{V_{m2}-V_{m1}},\qquad b=V_{r1}-aV_{m1}.
+$$ {#eq-jsvolt-cal}
+
+A tensão corrigida passa a ser
+
+$$
+V_{cal}=aV_m+b.
+$$ {#eq-jsvolt-correct}
+
+A transformação é aplicada aos registros anteriores e futuros da sessão. A calibração não aumenta a resolução física do ADC. Use um terceiro ponto independente para avaliar o erro residual.
+
+### A matemática por trás do botão Aplicar
+
+Exemplo exclusivamente didático: se as médias brutas forem 0,020 V e 2,970 V, e as referências forem 0,000 V e 3,000 V, então $a=3/2,95\approx1,016949$ e $b\approx-0,020339$ V. Uma leitura bruta de 1,500 V resulta em aproximadamente 1,50508 V. Esses números não são resultados experimentais do protótipo.
+
+## Experimento 1 — Pilha AA
+
+Meça a tensão em circuito aberto com o multímetro e com o JSVolt. Registre média, desvio-padrão e diferença em relação ao multímetro. Não conecte a pilha ao terminal 5V. Compare a repetibilidade, sem assumir que o multímetro seja um padrão perfeito.
+
+## Experimento 2 — Linearidade e resolução
+
+Utilize o potenciômetro alimentado por uma fonte de até 3 V. Escolha cinco posições e anote as tensões de referência. Calibre com dois extremos e examine os três pontos intermediários. Faça pequenos ajustes no cursor e observe a mudança de códigos. Para comparar ganhos, utilize o ensaio proposto em Aprofundando.
+
+## Experimento 3 — Descarga de capacitor
+
+Carregue um capacitor de 47 µF (observe polaridade) com uma fonte de até 3 V. Desconecte o positivo da fonte e coloque um resistor de 100 kΩ em paralelo ao capacitor, mantendo a referência comum. Registre a tensão durante a descarga, sem reconectar a fonte. O modelo ideal é
+
+$$
+V(t)=V_0e^{-t/RC}.
+$$ {#eq-jsvolt-rc}
+
+A constante de tempo nominal é 4,7 s. A impedância de entrada, fuga do capacitor, tolerâncias e amostragem podem alterar a curva. Compare o tempo de queda até $V_0/e$ com a previsão e discuta as limitações do modelo de carregamento.
+
+## Experimento 4 — Filtragem analógica e digital
+
+Monte o filtro passa-baixas RC opcional mostrado na @fig-jsvolt-filtro. O resistor de 4,7 kΩ fica em série entre a fonte de teste e AIN0; o capacitor de 100 µF fica entre AIN0 e GND (positivo em AIN0, caso seja eletrolítico). Mantenha ADDR em GND e as demais ligações do ADS1115. Com uma pilha AA ou fonte isolada de até 3 V e ganho unitário, compare quatro condições: sem filtro, apenas RC, apenas média móvel (N=10), e RC mais média móvel. Desligue a alimentação ao alterar a montagem; aguarde estabilização e limpe a série antes de cada ensaio. Exporte cada CSV separadamente.
+
+![Filtro RC passa-baixas opcional, antes do ADC.](../figuras/jsvolt/circuit/jsvolt_filtro_rc.png){#fig-jsvolt-filtro width="90%"}
+
+Escolha **Média móvel** no painel (OFF, 5, 10 ou 20 amostras). O gráfico mostra uma curva filtrada adicional em laranja; o histograma sobrepõe as distribuições. Display, ponteiro e calibração não são alterados pelo filtro digital. Compare os desvios-padrão em regime estacionário e os tempos de resposta após variar a fonte. O CSV preserva códigos, tensões brutas e calibradas, N e saída filtrada; o filtro é recalculado sobre a série armazenada ao mudar N. Não confunda o sinal bruto digitalizado com a tensão antes do filtro físico.
+
+## Resultados experimentais
+
+<!-- Inserir fotografias e capturas reais da bancada após a realização dos ensaios. -->
+
+Registre exclusivamente os resultados obtidos na bancada.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## Metrologia
+
+A resolução nominal descreve o passo de quantização, enquanto a repetibilidade descreve a dispersão sob condições definidas. A exatidão é um conceito qualitativo de proximidade do valor verdadeiro; o erro pode ser estimado frente a uma referência conhecida. O número de dígitos exibidos não estabelece a incerteza da medida.
+
+A calibração afim corrige estimativas de ganho e offset. Não elimina não linearidade, deriva térmica, ruído ou erros do padrão. Um resultado científico requer condições de medida documentadas, avaliação de incerteza e rastreabilidade quando aplicável.
+
+
+## Ganho programável, sensibilidade e resolução
+
+O PGA modifica a relação entre a tensão diferencial de entrada e o código digital sem aumentar o número de bits do conversor. Para um fundo de escala bipolar de $\pm F$, o passo nominal e a sensibilidade ideal em códigos por volt são
+
+$$
+q=\frac{2F}{2^{16}}=\frac{F}{32768},\qquad S_D=\frac{\partial D}{\partial V}=\frac{32768}{F}.
+$$ {#eq-jsvolt-pga}
+
+A relação $F=4,096/G$ associa o fundo de escala ao ganho nominal $G$. A reconstrução instrumental é $V=Dq$. Em modo single-ended o sinal útil é positivo, com código máximo 32767; a escala bipolar não permite aplicar tensões negativas aos pinos. Cada entrada deve permanecer entre GND e VDD em operação normal, mesmo quando $F$ excede VDD.
+
+| Ganho no sketch | $F$ (V) | $q$ (µV/código) |
+|---|---:|---:|
+| `GAIN_TWOTHIRDS` | 6,144 | 187,5 |
+| `GAIN_ONE` | 4,096 | 125 |
+| `GAIN_TWO` | 2,048 | 62,5 |
+| `GAIN_FOUR` | 1,024 | 31,25 |
+| `GAIN_EIGHT` | 0,512 | 15,625 |
+| `GAIN_SIXTEEN` | 0,256 | 7,8125 |
+
+Por exemplo, para 100 mV ideais, o ganho unitário produz 800 códigos e o ganho 16 produz 12800 códigos. A sensibilidade digital cresce 16 vezes. Se o erro de quantização puder ser modelado como uniforme entre $-q/2$ e $q/2$, sua incerteza-padrão é
+
+$$
+u_q=\frac{q}{\sqrt{12}}.
+$$ {#eq-jsvolt-uq}
+
+Isso corresponde a 36,1 µV e 2,26 µV, respectivamente, somente para a contribuição de quantização. Não equivale à incerteza total. Ruído, offset, ganho, temperatura, carregamento e referência de calibração devem ser avaliados. A impedância de entrada depende do PGA; fontes de alta impedância podem exigir buffer. O ADS1115 permite taxas internas de 8, 16, 32, 64, 128, 250, 475 e 860 conversões/s. Taxa menor pode reduzir ruído; consulte as tabelas de ruído do fabricante. A taxa serial deste sketch continua nominalmente em 10 Hz a 128 SPS; a 8 SPS a conversão já excede 100 ms.
+
+### Experimento complementar — do milivolt ao microvolt
+
+Monte um divisor com 15 kΩ e 1 kΩ em série sobre uma pilha AA isolada: a tensão sobre 1 kΩ será aproximadamente 94 mV para 1,5 V. Conecte AIN0 ao nó central e GND ao negativo. Meça com multímetro. Grave o sketch com `GAIN_ONE`, aguarde estabilização e exporte uma série. Repita com `GAIN_SIXTEEN`, sem modificar a fonte. Compare média, desvio-padrão em volts, número de códigos distintos e histogramas; calibre cada ganho separadamente. A resolução nominal não garante que as menores diferenças sejam distinguíveis do ruído. Nunca use a pilha diretamente com `GAIN_SIXTEEN` para este ensaio, pois saturaria a conversão.
+
+### Bibliotecas e desempenho
+
+A biblioteca `avdweb_AnalogReadFast`, de Albert van Dalen, acelera a aquisição dos ADCs internos de placas Arduino; não é um driver do ADS1115. A Adafruit ADS1X15 expõe os seis ganhos do PGA e as taxas de conversão do módulo. Alterar biblioteca não modifica por si só o passo físico de quantização; estratégias de média, filtragem e configuração podem modificar a dispersão e a largura de banda observadas.
+
+## Processamento digital
+
+O firmware transmite nominalmente 10 amostras por segundo. A frequência de Nyquist da série é 5 Hz; componentes acima desse limite podem sofrer aliasing. A taxa interna do ADS1115 (128 conversões/s) não equivale à taxa de registros enviada. O painel preserva a série bruta e permite calcular uma média móvel causal opcional. Para $n$ leituras, o desvio-padrão amostral é
+
+$$
+s=\sqrt{\frac{1}{n-1}\sum_{i=1}^{n}(V_i-\bar V)^2}.
+$$ {#eq-jsvolt-sd}
+
+### Filtro analógico passa-baixas RC
+
+O capacitor desvia componentes rápidas do sinal para a referência comum; o resistor limita a corrente de carga. Para fonte ideal e entrada de alta impedância, a função de transferência, a constante de tempo e a frequência de corte são
+
+$$
+H(j\omega)=\frac{1}{1+j\omega RC},\quad \tau=RC,\quad f_c=\frac{1}{2\pi RC}.
+$$ {#eq-jsvolt-lpf}
+
+Com 4,7 kΩ e 100 µF, $\tau=0,47$ s e $f_c\approx0,339$ Hz. A resposta a um degrau de amplitude $V_0$ é $V_0(1-e^{-t/\tau})$, atingindo aproximadamente 95% em 1,41 s. A resistência de Thévenin da fonte soma-se ao resistor de filtro e modifica a constante de tempo; a impedância do ADC e a fuga do capacitor também podem alterar o resultado. O RC atenua componentes acima de Nyquist antes da aquisição, mas não elimina completamente aliasing. Use fonte de baixa impedância e considere um buffer ao trabalhar com fontes de alta impedância ou ganhos elevados.
+
+### Filtro digital de média móvel
+
+A média móvel causal de N amostras é
+
+$$
+y[k]=\frac{1}{N}\sum_{i=0}^{N-1}x[k-i].
+$$ {#eq-jsvolt-ma}
+
+Para ruído branco independente de desvio-padrão $\sigma$, a saída em regime estacionário possui $\sigma_y=\sigma/\sqrt{N}$. Ruídos correlacionados, deriva e interferências periódicas não obedecem necessariamente a essa redução. A resposta em magnitude é
+
+$$
+|H(f)|=\left|\frac{\sin(\pi N f/f_s)}{N\sin(\pi f/f_s)}\right|.
+$$ {#eq-jsvolt-ma-response}
+
+No limite em DC, o ganho é unitário. O primeiro zero ocorre em $f_s/N$ e o atraso de grupo nominal é $(N-1)/(2f_s)$. Para $f_s=10$ Hz:
+
+| N | Primeiro zero (Hz) | Atraso (s) | Redução ideal de DP |
+|---:|---:|---:|---:|
+| 5 | 2 | 0,20 | 2,24 vezes |
+| 10 | 1 | 0,45 | 3,16 vezes |
+| 20 | 0,5 | 0,95 | 4,47 vezes |
+
+A saída só é calculada após N leituras e reinicia após lacunas superiores a 0,25 s. O DP filtrado é calculado sobre as saídas válidas das últimas 20 posições; elas são correlacionadas, portanto não constituem 20 observações independentes. A média móvel não recupera frequências já aliasadas, não corrige offset e não melhora a resolução física do ADC. Os filtros em cascata multiplicam suas respostas em frequência, trocando largura de banda e velocidade de resposta por redução de ruído.
+
+## Instrumentação virtual
+
+O painel frontal separa a camada física (fonte, ADC e comunicação), a camada de processamento (conversão, calibração e estatística) e a interface humana (knob, chave, LED, display e gráfico). O controle rotativo usa SVG e eventos de ponteiro; o gráfico usa Plotly. A mesma arquitetura permite substituir o hardware sem reconstruir toda a interação. Esse é um primeiro passo para instrumentos integrados de calorimetria, fotometria e eletroanálise.
+:::
+
+::: {.callout-tip}
+# COMPLEMENTOS
+
+**Multímetro:** utilize a função V DC, pontas nos terminais COM e V, em paralelo com a entrada. Compare leituras simultâneas e documente faixa e resolução do instrumento.
+
+**Osciloscópio:** observe a descarga RC com acoplamento DC e referência comum. Use somente circuito isolado de baixa tensão e confira o aterramento do instrumento antes de conectar a garra. Compare a curva com a aquisição de 10 Hz; o JSVolt não substitui um osciloscópio de maior largura de banda.
+:::
+
+## Referências
+
+- Texas Instruments. *ADS1115 Data Sheet*. <https://www.ti.com/product/ADS1115>
+- Adafruit. *ADS1X15 Arduino Library*. <https://github.com/adafruit/Adafruit_ADS1X15>
+- Albert van Dalen. *avdweb_AnalogReadFast*. <https://github.com/avdwebLibraries/avdweb_AnalogReadFast>
+- MDN. *Web Serial API*. <https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API>

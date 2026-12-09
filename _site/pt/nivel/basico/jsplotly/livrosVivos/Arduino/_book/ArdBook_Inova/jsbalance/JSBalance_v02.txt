@@ -1,0 +1,183 @@
+/* JSBalance v02 — Arduino Nano + HX711 + JSPlotly
+   Painel SOMENTE em #grafico (ao lado do Ace), seguindo JSLume v03.
+   Sketch original: 115200 baud; linhas ms,raw (contagem inteira).
+   Sem simulador. Tara e calibracao com massa conhecida.
+*/
+(async function () {
+  'use strict';
+  if (window.encerrarJSBalance) await window.encerrarJSBalance();
+
+  const area = document.getElementById('grafico');
+  if (!area || typeof Plotly === 'undefined') {
+    console.error('JSBalance: #grafico ou Plotly indisponivel.');
+    return;
+  }
+  try { Plotly.purge(area); } catch (_) {}
+  area.innerHTML = `
+  <div id="jbPainel" style="width:100%;box-sizing:border-box;padding:8px 10px;font:13px Arial,sans-serif;color:#27384a;overflow:hidden">
+    <h3 style="margin:3px 0 9px;text-align:center;font-size:18px;color:#3e5265">⚖ JSBalance — Massa e força (HX711)</h3>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin-bottom:8px">
+      <button id="jbConectar">Conectar Arduino</button>
+      <button id="jbTara">Tara</button>
+      <button id="jbCalibrar">Calibrar</button>
+      <button id="jbLimpar">Limpar</button>
+      <button id="jbCSV">CSV</button>
+      <label style="white-space:nowrap;font-size:12px">Padrão (g): <input id="jbPadrao" type="number" value="100" min="0.001" step="any" style="width:65px"></label>
+      <label style="white-space:nowrap;font-size:12px">g (m/s²): <input id="jbGravidade" type="number" value="9.80665" min="0.01" step="any" style="width:77px"></label>
+    </div>
+    <div id="jbStatus" style="font-size:12px;text-align:center;color:#a33;margin:0 0 8px">● Desconectado</div>
+    <div style="display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;background:#f4f7fa;border:1px solid #d8e0e8;border-radius:7px;padding:8px;margin-bottom:6px">
+      <div style="text-align:center;min-width:95px;flex:1"><div style="font-size:11px;color:#647384">Massa</div><div id="jbMassa" style="font-weight:bold;font-size:24px;color:#187bb2">---</div><div style="font-size:11px;color:#647384">g</div></div>
+      <div style="text-align:center;min-width:95px;flex:1"><div style="font-size:11px;color:#647384">Força</div><div id="jbForca" style="font-weight:bold;font-size:24px;color:#c66826">---</div><div style="font-size:11px;color:#647384">N</div></div>
+      <div style="text-align:center;min-width:95px;flex:1"><div style="font-size:11px;color:#647384">Leitura bruta</div><div id="jbBruta" style="font-weight:bold;font-size:21px;color:#34677e">---</div><div style="font-size:11px;color:#647384">contagens</div></div>
+    </div>
+    <div id="jbGrafico" style="height:300px;width:100%;min-width:0"></div>
+    <div style="font-size:11px;color:#68798b;text-align:center;margin:2px 0 4px">Tara sem carga → coloque uma massa conhecida → informe seu valor → Calibrar. Curvas: massa (g) e força (N).</div>
+  </div>`;
+
+  const $ = id => area.querySelector('#' + id);
+  const grafico = $('jbGrafico');
+  let porta = null, leitor = null, conectado = false, conectando = false, ativo = true;
+  let ultimoRaw = null, zero = null, fator = null, ultimoMs = null, inicioMs = null;
+  let pontos = [], buffer = '', graficoPronto = false, ultimoPlotMs = -Infinity;
+  const MAX_PONTOS = 1500;
+
+  function gravidade() {
+    const g = Number($('jbGravidade').value);
+    return Number.isFinite(g) && g > 0 ? g : 9.80665;
+  }
+  function setStatus(s, ok = conectado) {
+    $('jbStatus').textContent = '● ' + s;
+    $('jbStatus').style.color = ok ? '#198754' : '#a33';
+  }
+  function atualizarLeitura(raw) {
+    const massa = fator === null || zero === null ? null : (raw - zero) / fator;
+    $('jbBruta').textContent = Math.round(raw).toString();
+    $('jbMassa').textContent = massa === null ? '---' : massa.toFixed(2);
+    $('jbForca').textContent = massa === null ? '---' : (massa * gravidade() / 1000).toFixed(4);
+  }
+  function traces() {
+    // Os pontos são registrados desde a primeira leitura, mas as curvas só
+    // aparecem depois da calibração, quando contagens podem virar gramas.
+    const p = pontos.filter(d => d.m !== null);
+    return [
+      {x:p.map(d=>d.t), y:p.map(d=>d.m), type:'scatter', mode:'lines+markers',
+       name:'Massa (g)', line:{color:'#187bb2',width:2}, marker:{size:4},
+       hovertemplate:'%{x:.2f} s<br>%{y:.3f} g<extra></extra>'},
+      {x:p.map(d=>d.t), y:p.map(d=>d.m * gravidade()/1000), type:'scatter', mode:'lines+markers',
+       name:'Força (N)', yaxis:'y2', line:{color:'#c66826',width:2}, marker:{size:4},
+       hovertemplate:'%{x:.2f} s<br>%{y:.5f} N<extra></extra>'}
+    ];
+  }
+  const layout = () => ({
+    margin:{t:36,r:56,b:48,l:56},
+    xaxis:{title:'Tempo (s)',automargin:true},
+    yaxis:{title:'Massa (g)',automargin:true,zeroline:true},
+    yaxis2:{title:'Força (N)',overlaying:'y',side:'right',showgrid:false,automargin:true},
+    legend:{orientation:'h',x:0.5,xanchor:'center',y:1.18,yanchor:'top',font:{size:11}},
+    paper_bgcolor:'#ffffff',plot_bgcolor:'#f8fbfe',
+    hovermode:'x unified',showlegend:true
+  });
+  function plotar() {
+    if (!ativo || !graficoPronto) return;
+    Plotly.react(grafico, traces(), layout(), {responsive:true,displaylogo:false})
+      .catch(e => console.error('JSBalance/Plotly:', e));
+  }
+  // Plot inicial concluído antes da primeira atualização; evita corrida com Plotly.react.
+  Plotly.newPlot(grafico, traces(), layout(), {responsive:true,displaylogo:false})
+    .then(() => { if (ativo) { graficoPronto = true; plotar(); } })
+    .catch(e => console.error('JSBalance/Plotly:', e));
+
+  function limpar() {
+    pontos = []; inicioMs = null; ultimoMs = null; ultimoPlotMs = -Infinity;
+    plotar();
+  }
+  function receber(ms, raw) {
+    if (!ativo || !conectado || !Number.isFinite(ms) || !Number.isFinite(raw) || ms < 0) return;
+    // Uma eventual reinicialização do Nano reinicia millis().
+    if (ultimoMs !== null && ms < ultimoMs - 1000) limpar();
+    else if (ultimoMs !== null && ms <= ultimoMs) return;
+    ultimoMs = ms;
+    ultimoRaw = raw;
+    if (inicioMs === null) inicioMs = ms;
+    const massa = fator === null || zero === null ? null : (raw - zero) / fator;
+    pontos.push({t:(ms-inicioMs)/1000, raw, m:massa});
+    if (pontos.length > MAX_PONTOS) pontos.shift();
+    atualizarLeitura(raw);
+    if (ms - ultimoPlotMs >= 180) { ultimoPlotMs = ms; plotar(); }
+  }
+  async function desconectar() {
+    conectado = false;
+    if (leitor) { try { await leitor.cancel(); } catch (_) {} }
+  }
+  async function conectar() {
+    if (!('serial' in navigator)) {
+      alert('Web Serial requer Chrome/Edge em HTTPS ou localhost.'); return;
+    }
+    if (conectando || conectado) return;
+    conectando = true;
+    try {
+      porta = await navigator.serial.requestPort();
+      await porta.open({baudRate:115200});
+      leitor = porta.readable.getReader();
+      buffer = ''; conectado = true;
+      $('jbConectar').textContent = 'Desconectar Arduino';
+      setStatus(fator === null ? 'Conectado — faça tara e calibração' : 'Conectado — calibrado', true);
+      const dec = new TextDecoder();
+      while (conectado && ativo) {
+        const r = await leitor.read();
+        if (r.done) break;
+        buffer += dec.decode(r.value, {stream:true});
+        const linhas = buffer.split(/\r?\n/);
+        buffer = linhas.pop() || '';
+        if (buffer.length > 2000) buffer = '';
+        for (const linha of linhas) {
+          const m = linha.trim().match(/^(\d+)\s*,\s*(-?\d+)$/);
+          if (m) receber(Number(m[1]), Number(m[2]));
+        }
+      }
+    } catch (e) {
+      if (e.name !== 'NotFoundError') { console.error(e); alert('JSBalance: ' + e.message); }
+    } finally {
+      conectado = false;
+      if (leitor) { try { leitor.releaseLock(); } catch (_) {} leitor = null; }
+      if (porta) { try { await porta.close(); } catch (_) {} porta = null; }
+      conectando = false;
+      if (ativo) {
+        $('jbConectar').textContent = 'Conectar Arduino';
+        setStatus('Desconectado', false);
+      }
+    }
+  }
+
+  $('jbConectar').onclick = () => conectado ? desconectar() : conectar();
+  $('jbTara').onclick = () => {
+    if (ultimoRaw === null) return setStatus('Aguardando leitura do HX711',false);
+    zero = ultimoRaw; fator = null; limpar(); atualizarLeitura(ultimoRaw);
+    setStatus('Tara definida — coloque a massa padrão e clique Calibrar',true);
+  };
+  $('jbCalibrar').onclick = () => {
+    const padrao = Number($('jbPadrao').value);
+    if (ultimoRaw === null || zero === null || !Number.isFinite(padrao) || padrao <= 0 || ultimoRaw === zero) {
+      return setStatus('Faça a tara e aplique uma massa padrão válida',false);
+    }
+    fator = (ultimoRaw - zero) / padrao;  // Pode ser negativo conforme montagem.
+    limpar(); atualizarLeitura(ultimoRaw);
+    setStatus('Calibrado: ' + fator.toFixed(3) + ' contagens/g',true);
+  };
+  $('jbLimpar').onclick = limpar;
+  $('jbGravidade').onchange = () => { if (ultimoRaw !== null) atualizarLeitura(ultimoRaw); plotar(); };
+  $('jbCSV').onclick = () => {
+    if (!pontos.length) return setStatus('Ainda não há dados para exportar',false);
+    const csv = 'tempo_s,raw,massa_g,forca_N\n' + pontos.map(d =>
+      `${d.t.toFixed(3)},${d.raw},${d.m===null?'':d.m.toFixed(4)},${d.m===null?'':(d.m*gravidade()/1000).toFixed(6)}`
+    ).join('\n');
+    const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    const a = document.createElement('a'); a.href = url; a.download = 'JSBalance.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  window.encerrarJSBalance = async () => {
+    ativo = false; await desconectar();
+    if (graficoPronto) try { Plotly.purge(grafico); } catch (_) {}
+  };
+})();

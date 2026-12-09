@@ -1,0 +1,212 @@
+---
+title: "JSLume: fotometria quantitativa com BH1750 e JSPlotly"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+Uma pergunta surgiu a partir de um pequeno vagalume: **seria possível medir quantitativamente sua bioluminescência com um sensor de baixo custo?** A primeira tentativa mostrou uma limitação importante: embora o circuito e o programa funcionassem, os flashes do inseto não produziram um sinal inequivocamente detectável pelo **BH1750**. Isso **não demonstra ausência de luz**: significa apenas que a montagem, nessas condições, não foi capaz de discriminá-la do fundo e do ruído.
+
+Em vez de abandonar o instrumento, vamos investigar fenômenos de luz com sinais mais adequados à sua faixa de medição. **JSLume** integra Arduino Nano, módulo BH1750 (GY-302), comunicação I²C e JSPlotly para transformar o computador em um **luxímetro com registro temporal**.
+
+**Depois de explorar, você consegue:** distinguir iluminância de intensidade luminosa; medir uma linha de base; testar uma lei de potência; estimar transmitância e atenuação; avaliar a polarização com dois filtros; construir gráficos e regressões com dados experimentais; identificar limitações de uma medida.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## O que o BH1750 mede?
+
+O BH1750 mede **iluminância**, isto é, fluxo luminoso *incidente* por unidade de área, ponderado por uma resposta espectral aproximadamente fotométrica. Para uma pequena superfície plana sob iluminação aproximadamente uniforme:
+
+$$
+E_v=\frac{\mathrm{d}\Phi_v}{\mathrm{d}A},\qquad
+[E_v]=\mathrm{lx}=\mathrm{lm\,m^{-2}}.
+$${#eq-jslume-lux}
+
+A grandeza $E_v$ é expressa em **lux (lx)**; $\Phi_v$ é o fluxo luminoso, em **lúmens (lm)**. Não confunda iluminância (luz que *chega* ao sensor) com intensidade luminosa $I_v$ (luz emitida por unidade de ângulo sólido, em **candelas, cd**), nem com potência elétrica da lâmpada, em watts.
+
+O instrumento registra luz ambiental e luz da fonte simultaneamente. Para separar a contribuição da fonte, o painel fornece a opção **Definir base**. Com $E_{\mathrm{base}}$ medido na condição de referência:
+
+$$
+\Delta E_v(t)=E_v(t)-E_{\mathrm{base}}.
+$${#eq-jslume-delta}
+
+Na versão **JSLume v03**, ao clicar **Definir base**, a referência é calculada como a média de até 20 leituras recentes:
+
+$$
+E_{\mathrm{base}}=\frac{1}{N}\sum_{i=1}^{N}E_{v,i},
+\qquad 1\leq N\leq20.
+$${#eq-jslume-baseline}
+
+Esse procedimento **subtrai o fundo, mas não aumenta a sensibilidade física do sensor**. O botão **Mostrar Δlux** alterna o eixo vertical do gráfico entre $\Delta E_v$ e $E_v$; os mostradores continuam informando a iluminância, a diferença em relação à base e o pico positivo dessa diferença. Observe que o pico é calculado em relação à base atual, inclusive considerando dados anteriores à redefinição; para cada ensaio, convém pressionar **Limpar** e iniciar um registro independente.
+
+## Experimento 1 — Luz e distância
+
+Para uma fonte aproximadamente pontual, em um meio transparente, com o sensor orientado perpendicularmente aos raios luminosos, a lei do inverso do quadrado prevê:
+
+$$
+E_{\mathrm{fonte}}(r)\simeq\frac{I_v}{r^2}.
+$${#eq-jslume-inverso}
+
+Aqui $r$ é a distância entre a região emissora e o sensor, em metros. Se a luz de fundo permanecer estável, $E_{\mathrm{fonte}}\simeq E_v-E_{\mathrm{amb}}$. Assim, podemos comparar o sinal corrigido com $1/r^2$:
+
+$$
+y=a\,x+b,\qquad
+x=\frac{1}{r^2},\quad y=E_v-E_{\mathrm{amb}}.
+$${#eq-jslume-regressao}
+
+Em condições ideais, o coeficiente angular $a$ aproxima numericamente a intensidade luminosa da fonte na direção do sensor (em cd), e o intercepto $b$ tende a zero. Na prática, tamanho e direcionalidade da lâmpada, reflexos, orientação e variações do fundo podem alterar esse resultado. **Não se aproxime demais de uma fonte extensa**, pois nesse caso a aproximação de fonte pontual deixa de valer.
+
+**Exemplo idealizado:** ao dobrar a distância de $0{,}20$ para $0{,}40\,\mathrm{m}$, espera-se $E_{\mathrm{fonte}}(0{,}40)\simeq E_{\mathrm{fonte}}(0{,}20)/4$, e não metade da iluminância.
+
+## Experimento 2 — Transmissão por materiais
+
+Com a fonte e o sensor sempre nas mesmas posições, podemos comparar a iluminação transmitida por um material àquela medida sem a amostra. Após subtrair o sinal de fundo $E_{\mathrm{escuro}}$:
+
+$$
+T=\frac{E_{\mathrm{amostra}}-E_{\mathrm{escuro}}}
+{E_{\mathrm{refer\hat{e}ncia}}-E_{\mathrm{escuro}}},
+\qquad \%T=100T.
+$${#eq-jslume-transmitancia}
+
+A atenuação fotométrica logarítmica pode ser definida como:
+
+$$
+A_{\mathrm{efetiva}}=-\log_{10}(T).
+$${#eq-jslume-atenuacao}
+
+Por exemplo, se $T=0{,}50$, então $A_{\mathrm{efetiva}}\approx0{,}301$. **Atenção à interpretação:** o BH1750 é um sensor de banda larga, e materiais podem dispersar, refletir ou alterar a composição espectral da luz. Portanto, $A_{\mathrm{efetiva}}$ é uma *atenuação fotométrica* nas condições da montagem; **não é necessariamente a absorbância espectrofotométrica** usada na lei de Beer–Lambert. Para soluções, concentrações e análise de absorbância, seriam necessários cuidados adicionais com espectro, caminho óptico e dispersão.
+
+## Experimento 3 — Polarização e lei de Malus
+
+Uma fonte luminosa que passa por um primeiro polarizador (fixo) e, em seguida, por um segundo polarizador (analisador giratório) produz, idealmente:
+
+$$
+E(\theta)=E_{\min}+(E_{\max}-E_{\min})\cos^2(\theta-\theta_0).
+$${#eq-jslume-malus}
+
+O ângulo $\theta$ é a orientação relativa dos eixos de transmissão, $\theta_0$ representa a posição de máximo e $E_{\min}$ admite luz residual, perdas e imperfeições. O modelo elementar, sem fundo nem vazamento, reduz-se a $E(\theta)=E_0\cos^2\theta$.
+
+A polarização requer **dois polarizadores lineares adequados**, uma fonte estável e ausência de reflexos intensos. Óculos escuros nem sempre são polarizadores; filtros de LCD reaproveitados podem funcionar, mas convém verificar sua transmissão. Uma fonte aproximadamente não polarizada atravessando apenas um polarizador **não** permite testar sozinha a lei de Malus.
+
+## Resolução, integração e incerteza
+
+No sketch fornecido, o BH1750 opera em `CONTINUOUS_HIGH_RES_MODE_2`, com saída nominal em passos da ordem de **0,5 lx** na configuração usual de tempo de medição. O sensor integra a luz por um intervalo de tempo; o Arduino consulta novas leituras aproximadamente a cada **250 ms**. Isso significa que um pulso muito rápido ou muito fraco pode passar despercebido ou aparecer atenuado. A precisão real depende também de condições ambientais, geometria e características do módulo.
+
+Se repetirmos uma mesma condição $n$ vezes, podemos estimar a média e o desvio-padrão das leituras:
+
+$$
+\overline{E}_v=\frac{1}{n}\sum_{i=1}^{n}E_{v,i},\qquad
+s_E=\sqrt{\frac{\sum_{i=1}^{n}(E_{v,i}-\overline{E}_v)^2}{n-1}}.
+$${#eq-jslume-estatistica}
+
+Essas grandezas descrevem a dispersão observada nas repetições; não substituem uma calibração metrológica. O fato de o visor apresentar três casas decimais também **não significa** resolução física de 0,001 lx.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico, módulo BH1750 GY-302, protoboard, jumpers e cabo USB;
+- computador com Arduino IDE, biblioteca **BH1750**, de Christopher Laws, e JSPlotly;
+- fonte luminosa de intensidade estável (preferencialmente pequena e alimentada por fonte regulada), trena ou régua e suporte para manter o sensor orientado;
+- amostras translúcidas (papel vegetal, plástico, acetato etc.) e, opcionalmente, dois polarizadores lineares;
+- caixa ou anteparo opaco, para reduzir a iluminação parasita, quando apropriado.
+
+## Compatibilidade elétrica e ligações
+
+O chip BH1750 é de baixa tensão. **Não se deve presumir que qualquer placa GY-302 tolere 5 V nas linhas I²C.** Verifique o regulador, os pull-ups e a compatibilidade elétrica do seu breakout. O Nano clássico opera em 5 V: se o módulo não possuir adaptação de níveis, utilize conversor bidirecional I²C 5 V ↔ 3,3 V. A alimentação pelo pino 3V3 é válida **somente se** o módulo aceitar 3,3 V.
+
+| Pino do GY-302 | Arduino Nano | Função |
+|:--|:--|:--|
+| VCC | 3V3 (se compatível) | Alimentação do módulo |
+| GND | GND | Referência comum |
+| SDA | A4 (adapte níveis, se necessário) | Dados I²C |
+| SCL | A5 (adapte níveis, se necessário) | Relógio I²C |
+| ADDR | Desconectado **se** o módulo mantiver nível baixo | Endereço típico 0x23 |
+
+![Diagrama didático Arduino Nano–BH1750. Confirme a compatibilidade de alimentação e dos níveis I²C antes de ligar.](../figuras/jslume/circuit/jslume_circuit.png){#fig-jslume-circ width="95%"}
+
+## Sketch e painel
+
+No Arduino IDE, instale a biblioteca **BH1750** de Christopher Laws e grave o sketch `jslume.ino`. A comunicação Serial é feita a **115200 baud**. Após a inicialização, os dados são enviados em linhas `ms,lux`, por exemplo `1250,36.500`. O tempo é contado em milissegundos pelo Arduino, e a iluminância é medida em lux.
+
+No JSPlotly, carregue **`JSLume_v03.txt`** no editor Ace e clique em **Add**. O painel fica na região do gráfico, ao lado do Ace. Clique em **Conectar Arduino** (navegador compatível com Web Serial) e selecione a porta correspondente. Os controles são:
+
+| Controle | Ação |
+|:--|:--|
+| **Conectar Arduino / Desconectar Arduino** | Abre/encerra o fluxo Serial. |
+| **Definir base** | Calcula a média das últimas até 20 leituras e define $E_{\mathrm{base}}$. |
+| **Mostrar Δlux** | Alterna o gráfico entre variação relativa à base e iluminância absoluta. |
+| **Limpar** | Reinicia o registro, o tempo relativo e o pico; a base definida permanece. |
+| **CSV** | Exporta `tempo_s,lux,delta_lux` dos dados ainda armazenados no painel. |
+
+O gráfico mostra a **evolução temporal**, e não automaticamente a iluminância em função da distância, do ângulo ou da transmitância. Para esses gráficos, anote a variável manipulada e as leituras estáveis correspondentes; depois faça a tabela e a análise no próprio JSPlotly ou em outra ferramenta.
+:::
+
+::: {.callout-tip}
+# EXPERIMENTOS ![](../figuras/icons/flor_bg.png){width=7%}
+
+## 1. Testando a lei do inverso do quadrado
+
+1. Monte o conjunto conforme @fig-jslume-circ. Mantenha a fonte luminosa fixa, sem apontá-la para os olhos, e alinhe o BH1750 em sua direção.
+2. Meça o fundo com a fonte apagada ou bloqueada e pressione **Definir base**. Use **Mostrar Δlux** marcado. Evite modificar a iluminação ambiente durante todo o experimento.
+3. Acenda a fonte, coloque o sensor inicialmente a $r=0{,}20\,\mathrm{m}$ e aguarde a leitura estabilizar. Anote a iluminância corrigida pela base.
+4. Repita em $r=0{,}25$, $0{,}30$, $0{,}40$, $0{,}50$ e $0{,}60\,\mathrm{m}$, ou adapte a escala à intensidade da fonte e ao tamanho do laboratório.
+5. Para cada distância, registre várias leituras e determine a média. Evite a região em que a fonte deixe de ser aproximadamente pontual, leituras próximas ao fundo ou saturação.
+6. Construa $E_{\mathrm{fonte}}\times r$ e, depois, $E_{\mathrm{fonte}}\times(1/r^2)$. Ajuste a reta da @eq-jslume-regressao e discuta a inclinação, o intercepto e o coeficiente $R^2$.
+
+| $r$ (m) | $1/r^2$ (m$^{-2}$) | $E_{\mathrm{fonte}}$ (lux) | $s_E$ (lux) |
+|---:|---:|---:|---:|
+| 0,20 | 25,00 |  |  |
+| 0,25 | 16,00 |  |  |
+| 0,30 | 11,11 |  |  |
+| 0,40 | 6,25 |  |  |
+| 0,50 | 4,00 |  |  |
+| 0,60 | 2,78 |  |  |
+
+**Questões:** dobrar a distância reduz o sinal por qual fator? Por que um intercepto não nulo pode ocorrer? O valor de $R^2$ prova, sozinho, que o modelo é fisicamente válido?
+
+## 2. Medindo transmissão óptica
+
+1. Fixe distância, alinhamento e alimentação da fonte. Bloqueie a luz e registre $E_{\mathrm{escuro}}$.
+2. Com a fonte acesa e **sem amostra**, obtenha $E_{\mathrm{refer\hat{e}ncia}}$.
+3. Insira individualmente cada material entre fonte e sensor, sem mudar a geometria. Aguarde a estabilização e registre $E_{\mathrm{amostra}}$.
+4. Calcule $T$ e $A_{\mathrm{efetiva}}$ com @eq-jslume-transmitancia e @eq-jslume-atenuacao. Se a diferença $E_{\mathrm{amostra}}-E_{\mathrm{escuro}}$ for indistinguível do ruído, **não** calcule um logaritmo como se o valor fosse confiável.
+
+| Amostra | $E_{\mathrm{amostra}}$ (lux) | $T$ | $\%T$ | $A_{\mathrm{efetiva}}$ |
+|:--|---:|---:|---:|---:|
+| Sem amostra |  | 1,000 | 100 | 0 |
+| Papel vegetal |  |  |  |  |
+| Plástico translúcido |  |  |  |  |
+| Outro material |  |  |  |  |
+
+**Questões:** uma amostra pode reduzir a luz detectada por absorção, reflexão **ou** espalhamento? Materiais coloridos terão o mesmo resultado com uma fonte branca e uma fonte monocromática?
+
+## 3. Investigando a lei de Malus (atividade opcional)
+
+1. Utilize uma fonte estável, **dois polarizadores lineares** e o BH1750 alinhados na mesma direção.
+2. Deixe o primeiro polarizador fixo e gire o segundo. Anote o ângulo relativo $\theta$ (0°, 15°, 30°, 45°, 60°, 75°, 90° e, se possível, até 180°).
+3. Para cada ângulo, registre a média das leituras, corrigindo um fundo fixo se necessário.
+4. Faça o gráfico $E(\theta)$ e compare com @eq-jslume-malus. Você pode também graficar $E$ contra $\cos^2\theta$ quando $\theta_0$ estiver bem definido.
+
+**Questões:** a intensidade se anula completamente em 90°? Qual seria o efeito de polarizadores imperfeitos, iluminação parasita e desalinhamento?
+
+## 4. Interpretando o fracasso inicial com o vagalume
+
+Na experiência motivadora, o sistema foi capaz de acompanhar variações de iluminância ambiente, mas **não** registrou um sinal inequívoco da bioluminescência de um único inseto. Isso é coerente com a possibilidade de iluminância muito baixa, dependência do ângulo, curta duração dos flashes e integração temporal do BH1750. **Não é uma medida do brilho intrínseco do vagalume nem prova de que ele não emitiu luz.**
+
+Uma alternativa de instrumentação, caso se queira investigar fontes ainda mais fracas, é usar **fotodiodo + amplificador transimpedância + filtragem/integrador + conversão analógico-digital**, com caracterização do ruído e da resposta temporal. Como o BH1750 já fornece dados digitais, adicionar um amplificador operacional aos seus pinos SDA/SCL não amplificaria a luz detectada.
+
+**Bem-estar:** o vagalume não precisa participar dos novos experimentos. Evite confinamento e estímulos destinados a provocar flashes; se houver lesão, priorize sua recuperação.
+:::
+
+::: {.callout-note}
+# ANÁLISE E CONCLUSÕES
+
+**Produto final da atividade:** um arquivo CSV de iluminância temporal, três tabelas de medições (quando disponíveis) e, pelo menos, um gráfico com ajuste de modelo e interpretação física. Utilize @eq-jslume-estatistica para caracterizar a repetibilidade. Ao apresentar os resultados, informe fonte luminosa, distâncias, ambiente, polarizadores/amostras, ajustes do sensor e limitações observadas.
+
+**Síntese:** a qualidade de uma experiência não depende apenas de um instrumento funcionar. Depende também de formular uma pergunta mensurável, controlar variáveis, reconhecer a faixa de operação do sensor e distinguir **ausência de sinal detectável** de **ausência do fenômeno**.
+:::

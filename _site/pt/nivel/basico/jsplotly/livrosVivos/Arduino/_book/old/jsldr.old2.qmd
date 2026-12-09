@@ -1,0 +1,160 @@
+---
+title: "JSLDR: aquisição de luminosidade com sensor resistivo"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+A luminosidade do ambiente muda ao longo do dia, quando uma sombra atravessa uma bancada ou quando aproximamos uma fonte de luz. Um fotorresistor (*light-dependent resistor*, LDR) permite observar essas mudanças por meio de sua resistência elétrica, que geralmente diminui quando a iluminação aumenta.
+
+Neste capítulo, utilizaremos o Arduino para *medir a tensão* produzida por um divisor resistivo contendo um LDR e transmitir os resultados ao computador. O JSPlotly poderá apresentar a série temporal e apoiar a análise de flutuações, médias e filtragem. Diferentemente do JSBlink, que transmite o estado *comandado* de um LED, aqui teremos uma leitura de uma entrada analógica.
+
+**Depois de explorar, você consegue:**
+
+- explicar como um divisor de tensão transforma uma variação de resistência em uma variação de tensão;
+- interpretar a leitura de um conversor analógico-digital (ADC);
+- diferenciar tensão medida, contagem digital e iluminância em lux;
+- investigar ruído, média, mediana, desvio-padrão e média móvel;
+- avaliar limites de amostragem e reprodutibilidade.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## LDR e divisor de tensão
+
+Um LDR é um componente resistivo sensível à luz. Sua resposta depende do modelo, do espectro da fonte luminosa e das condições ambientais; portanto, **não fornece diretamente uma medida calibrada em lux**.
+
+Na montagem proposta, o LDR fica entre a alimentação de 5 V e o nó de leitura A0, e um resistor fixo de 10 kΩ fica entre A0 e GND. Assim:
+
+$$
+V_{A0}=V_{CC}\frac{R_{fixo}}{R_{LDR}+R_{fixo}}.
+$$
+
+Com mais luz, a resistência do LDR tende a diminuir e a tensão em A0 tende a **aumentar**. Se invertermos a posição do LDR e do resistor fixo, a tendência da tensão se inverte.
+
+## Conversão analógico-digital
+
+Para um Arduino Uno R3 ou Nano clássico, o ADC padrão tem 10 bits: `analogRead(A0)` retorna valores inteiros de 0 a 1023. Quando a referência é a alimentação da placa, uma estimativa da tensão é:
+
+$$
+V_{A0}\approx \frac{N}{1023}V_{ref},
+$$
+
+em que $N$ é a leitura digital. Com referência nominal de 5,0 V, cada intervalo corresponde a aproximadamente 4,89 mV. **A tensão real da alimentação USB pode diferir de 5,0 V**; para maior exatidão, meça-a e utilize esse valor no cálculo. Placas com outras resoluções ou referências exigem adaptação.
+
+## Variabilidade e filtragem
+
+Para $n$ leituras $x_i$, podemos calcular a média $\bar{x}$, a mediana e o desvio-padrão amostral:
+
+$$
+\bar{x}=\frac{1}{n}\sum_{i=1}^{n}x_i,\qquad
+s=\sqrt{\frac{\sum_{i=1}^{n}(x_i-\bar{x})^2}{n-1}}.
+$$
+
+Uma média móvel de janela $m$ suaviza oscilações rápidas:
+
+$$
+MA_k=\frac{1}{m}\sum_{j=0}^{m-1}x_{k-j}.
+$$
+
+A suavização pode também ocultar mudanças rápidas; por isso, é importante comparar os dados brutos e filtrados.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico ou Uno R3 (5 V);
+- LDR comum;
+- resistor de 10 kΩ;
+- protoboard e fios de conexão;
+- cabo USB de dados e computador com Arduino IDE;
+- navegador com suporte a Web Serial, como Chrome ou Edge no desktop.
+
+## Ligações elétricas
+
+```text
+5 V ─── LDR ───┬─── A0 (Arduino)
+               │
+              10 kΩ
+               │
+GND ───────────┘
+```
+
+**Atenção:** o circuito deve compartilhar o GND da placa e não deve aplicar tensão superior à permitida no pino analógico. Esta montagem é indicada para placas de 5 V; não reproduza automaticamente a ligação em placas de 3,3 V.
+
+## Sketch
+
+O programa a seguir transmite **somente a leitura bruta do ADC**, uma por linha, para facilitar a integração inicial com o painel. A amostragem nominal é de aproximadamente cinco leituras por segundo; a temporização efetiva inclui o processamento e a transmissão.
+
+```{.cpp filename="jsldr.ino"}
+const byte PIN_LDR = A0;
+const unsigned long INTERVALO_MS = 200;
+unsigned long ultimaLeitura = 0;
+
+void setup() {
+  Serial.begin(9600);
+}
+
+void loop() {
+  unsigned long agora = millis();
+  if (agora - ultimaLeitura >= INTERVALO_MS) {
+    ultimaLeitura = agora;
+    int adc = analogRead(PIN_LDR);
+    Serial.println(adc);
+  }
+}
+```
+
+O sketch utiliza `millis()` em vez de `delay()`, permitindo extensões futuras sem bloquear o programa. A taxa serial é 9600 baud; **não confunda essa taxa com a frequência de amostragem**.
+
+<!-- Inserir fotografia real da montagem depois da validação em bancada.
+![Montagem do LDR com resistor de 10 kΩ e entrada A0.](../figuras/ldr.png){#fig-ldr width="60%"}
+-->
+:::
+
+::: {.callout-warning}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Procedimento
+
+1. Monte o divisor resistivo com a placa desconectada da alimentação e confira as conexões.
+2. Conecte o Arduino ao computador, selecione a placa e a porta na IDE e grave `jsldr.ino`.
+3. Abra o *Serial Monitor* a 9600 baud e observe os valores entre 0 e 1023.
+4. Cubra parcialmente o LDR com a mão, depois ilumine-o novamente. Observe o sentido da variação.
+5. Registre três condições: iluminação ambiente, sombra e iluminação adicional (sem aquecer o sensor).
+6. Feche o *Serial Monitor* antes de abrir a mesma porta serial em outro aplicativo.
+
+## JSPlotly
+
+Abra o [JSPlotly padrão](../apps/JSPlotly2q_padrao.html). Para a versão definitiva do capítulo, inserir aqui o **script JSLDR validado em bancada**, sua ligação em `../apps/`, a configuração da porta serial e capturas reais do painel. Não se pressupõe que o script anterior esteja validado ou que já processe o formato de saída deste sketch.
+
+**Requisito mínimo para o painel:** receber uma leitura inteira por linha a 9600 baud, registrar o tempo de chegada, exibir o sinal bruto em gráfico temporal e oferecer exportação dos dados. Recursos de média móvel e estatísticas podem ser incorporados depois da validação do fluxo básico.
+
+## Interpretação
+
+Compare os registros em três condições de iluminação. Para cada condição, calcule média, mediana e desvio-padrão. Em seguida, aplique uma média móvel de cinco pontos e compare com a curva bruta.
+
+**Importante:** as contagens do ADC e a tensão estimada são indicadores indiretos da iluminação, **não medidas absolutas de iluminância**. O instante de chegada no navegador também não equivale necessariamente ao instante exato de aquisição no Arduino.
+
+<!-- Inserir capturas reais do Serial Monitor, Serial Plotter e painel JSPlotly após testes. -->
+:::
+
+::: {.callout-tip}
+# SUGESTÃO ![](../figuras/icons/fruto_bg.png){width=7%}
+
+1. **Inversão:** troque a posição do LDR e do resistor fixo no divisor. Preveja o que ocorrerá com a leitura antes de repetir o ensaio.
+2. **Amostragem:** altere `INTERVALO_MS` de 200 para 1000 e depois para 50. Compare a quantidade de pontos e a percepção das transições.
+3. **Filtragem:** compare médias móveis de 3, 5 e 15 pontos. Qual preserva melhor uma mudança brusca de iluminação?
+4. **Calibração:** discuta o que seria necessário para converter a leitura em lux, considerando a resposta espectral e a não linearidade do LDR.
+5. **Programação:** acrescente ao firmware um campo de tempo em milissegundos. Que alterações seriam necessárias no interpretador serial do JSPlotly?
+:::
+
+<!-- Seção opcional para edições futuras:
+::: {.callout-important}
+# POR DENTRO DA FERRAMENTA ![](../figuras/icons/semente_bg.png){width=7%}
+Documentar versão do script, parser serial, tratamento estatístico e exportação após validação.
+:::
+-->

@@ -1,0 +1,350 @@
+---
+title: "JSAmp: amperimetria digital e instrumentação autônoma"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O JSAmp é um protótipo educacional de amperímetro de corrente contínua com Arduino Nano clássico (ATmega328P), INA219, OLED e JSPlotly. O mensurando principal é a corrente elétrica que atravessa a carga. O INA219 reúne transdução resistiva, condicionamento e conversão A/D; o Nano processa as leituras e as apresenta localmente ou transmite por Web Serial. Diferentemente do JSVolt, não é necessário um ADC externo nem um filtro RC adicional.
+
+**Depois de explorar, você consegue:**
+
+- medir corrente em série e tensão sobre uma carga;
+- compreender a transdução por resistor shunt e a potência elétrica;
+- caracterizar resolução, repetibilidade e erro de inserção;
+- calibrar a corrente com duas referências e avaliar um terceiro ponto;
+- operar um instrumento autônomo e uma estação virtual de aquisição.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Corrente elétrica e transdução resistiva
+
+A corrente elétrica expressa a taxa de transporte de carga elétrica através de uma seção do circuito, conforme a @eq-jsamp-current.
+
+$$
+I=\frac{dQ}{dt}.
+$$ {#eq-jsamp-current}
+
+O amperímetro é inserido em série com a carga. No INA219, o resistor shunt R100 possui resistência nominal de 0,1 Ω. A diferença de potencial entre VIN+ e VIN− é convertida em corrente pela @eq-jsamp-shunt.
+
+$$
+V_{sh}=V_{IN+}-V_{IN-},\qquad I=\frac{V_{sh}}{R_{sh}}.
+$$ {#eq-jsamp-shunt}
+
+A sensibilidade física nominal é $R_{sh}=0,1$ V/A, ou 0,1 mV/mA. Por exemplo, 30 mA produzem 3 mV. O INA219 amplifica e digitaliza essa pequena diferença de potencial mesmo quando os terminais estão próximos da tensão positiva da fonte (montagem *high-side*).
+
+## Conversão e resolução
+
+O INA219 possui ADC interno de resolução básica de 12 bits. A escala do registrador de tensão de shunt é 10 µV por código e a tensão de barramento tem passo de 4 mV. O sketch utiliza a configuração `setCalibration_16V_400mA()` da biblioteca Adafruit, com passo nominal de corrente de 0,1 mA e faixa nominal de ±400 mA para o shunt de 0,1 Ω. O ensaio deste capítulo utiliza a alimentação USB de aproximadamente 5 V, um resistor fixo de proteção e um potenciômetro de 1 kΩ em série. A faixa nominal do sensor não constitui uma autorização para aplicar essa corrente ao potenciômetro ou à alimentação USB.
+
+$$
+q_I=\frac{10\times10^{-6}}{0,1}=100\;\mu\mathrm{A}.
+$$ {#eq-jsamp-resolution}
+
+A @eq-jsamp-resolution expressa um passo nominal, não a menor corrente detectável com confiança. Offset, tolerância do shunt, ruído, temperatura e erros de ganho limitam a qualidade da medida. Casas decimais adicionais no OLED ou no painel não aumentam a resolução do sensor.
+
+## Tensão, potência e inserção
+
+Na montagem proposta, VIN− é o terminal superior da carga e o seu terminal inferior está no GND. A tensão de barramento é, portanto, a tensão na carga. A potência é calculada conforme a @eq-jsamp-power.
+
+$$
+P_L=V_{bus}I.
+$$ {#eq-jsamp-power}
+
+Quando $V_{bus}$ está em V e $I$ em mA, $P_L$ resulta em mW. A potência dissipada no shunt é $I^2R_{sh}$ (I em A). A tensão entre VIN+ e GND é $V_{IN+}=V_{bus}+V_{sh}$; para uma fonte ideal diretamente conectada, ela coincide com $V_s$.
+
+A inserção do amperímetro altera a resistência total do circuito. Para uma fonte ideal e carga resistiva, a @eq-jsamp-loading permite prever a corrente.
+
+$$
+I=\frac{V_s}{R_L+R_{sh}},\qquad \varepsilon_{ins}=\frac{I-I_0}{I_0}=-\frac{R_{sh}}{R_L+R_{sh}},\quad I_0=\frac{V_s}{R_L}.
+$$ {#eq-jsamp-loading}
+
+Para 100 Ω, o erro relativo de inserção devido apenas ao shunt é aproximadamente −0,10%. Cabos, contatos e resistência interna da fonte também influenciam o resultado.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+| Componente | Especificação |
+|---|---|
+| Arduino | Nano clássico, 5 V |
+| Sensor | INA219, shunt R100, endereço 0x40 |
+| Display | OLED SSD1306 128 × 64 I²C, compatível com 5 V |
+| Fonte de teste | USB, aproximadamente 5 V, pelas trilhas do Nano |
+| Resistor fixo | 100 Ω, preferencialmente 1/2 W (medido: 99–100 Ω) |
+| Potenciômetro | Linear B1K (1 kΩ), ligado como reostato |
+| Outros | Protoboard, jumpers, multímetro |
+
+| Nano | INA219 | OLED |
+|---|---|---|
+| 5V | VCC | VCC (se compatível) |
+| GND | GND | GND |
+| A4 | SDA | SDA |
+| A5 | SCL | SCL |
+
+A alimentação do Nano, do INA219 e do OLED é compartilhada pelas trilhas de 5 V e GND. O circuito de medição, por sua vez, passa pelo shunt e pela carga variável, sem incluir intencionalmente o consumo dos módulos. Os endereços I²C usuais são 0x40 e 0x3C (ou 0x3D no OLED). Confira a serigrafia real e a compatibilidade elétrica do OLED antes de energizar.
+
+| Origem | Destino |
+|---|---|
+| Trilha 5 V | Borne VIN+ do INA219 |
+| Borne VIN− | Resistor fixo de 100 Ω |
+| Outra extremidade do resistor | Terminal lateral 1 do potenciômetro |
+| Cursor (terminal 2) | Trilha GND |
+| Terminal lateral 3 | Trilha GND |
+
+Os bornes verdes VIN+ e VIN− são equivalentes aos pinos homônimos do módulo utilizado. O cursor é unido ao terminal lateral 3, de modo que a perda de contato do cursor tenda a deixar a resistência total da pista no circuito. O sentido de giro pode ser invertido trocando os terminais laterais. O potenciômetro atua como carga variável, não como fonte independente de tensão.
+
+![Montagem inicial do JSAmp com carga fixa, OLED, INA219 e Arduino Nano, anterior à inclusão do potenciômetro.](../figuras/jsamp/result/jsamp_foto.webp){#fig-jsamp_circ width="100%"}
+
+::: {.callout-note title="Trilhas interrompidas da protoboard"}
+Na primeira montagem, o OLED permaneceu apagado e não havia dados no monitor serial. O problema foi resolvido ao corrigir a distribuição de alimentação pelas trilhas interrompidas da protoboard. Verifique continuidade com o circuito desligado e tensão VCC–GND em cada módulo após energizar. Faça pontes entre segmentos correspondentes de alimentação quando necessário.
+:::
+
+**Atenção:** desligue o USB antes de modificar conexões. Nunca ligue VIN+ e VIN− diretamente às trilhas de 5 V e GND sem carga. Mantenha o resistor de proteção e verifique a corrente máxima admissível do cursor e a dissipação da pista do potenciômetro, inclusive quando apenas parte dela é utilizada. Se a especificação do potenciômetro for desconhecida, não mantenha o ensaio no extremo de corrente máxima; use proteção maior, dimensionada conforme a especificação do componente (por exemplo, 330 Ω reduz a corrente nominal máxima a cerca de 15 mA, mas não garante por si só a compatibilidade). Não utilize rede elétrica ou fontes não isoladas. Um OLED exclusivamente de 3,3 V necessita alimentação e adaptação de níveis apropriadas.
+
+## Sketch
+
+Instale **Adafruit INA219** (incluindo Adafruit BusIO) e **U8g2** pelo gerenciador de bibliotecas do Arduino IDE. O modo U8x8 usa texto sem reservar o framebuffer gráfico de 1024 bytes, preservando a SRAM do Nano. O OLED é opcional: se ausente, a aquisição serial continua. O firmware envia cinco campos a 115200 baud: `t,shunt_mV,raw_mA,bus_V,local_mA`. A taxa nominal é 5 Hz. O código não altera os parâmetros internos de média do INA219; a média móvel opcional é calculada no painel.
+
+```{.cpp filename="JSAmp.ino"}
+// JSAmp - Nano clássico, INA219 e OLED SSD1306 I2C
+#include <Wire.h>
+#include <Adafruit_INA219.h>
+#include <U8x8lib.h>
+
+Adafruit_INA219 ina(0x40);
+U8X8_SSD1306_128X64_NONAME_HW_I2C oled(U8X8_PIN_NONE);
+const unsigned long INTERVALO = 200;
+// Ajuste somente após calibração independente; padrão: identidade.
+const float A = 1.0, B = 0.0; // B em mA
+unsigned long anterior = 0;
+bool temOLED = false;
+
+bool presente(byte endereco) {
+  Wire.beginTransmission(endereco);
+  return Wire.endTransmission() == 0;
+}
+void linha(byte y, const char *rotulo, float valor, byte casas, const char *unidade) {
+  char numero[16];
+  oled.clearLine(y);
+  oled.setCursor(0, y);
+  oled.print(rotulo);
+  oled.print(dtostrf(valor, 7, casas, numero));
+  oled.print(unidade);
+}
+void setup() {
+  Serial.begin(115200);
+  Wire.begin();
+  byte endereco = presente(0x3C) ? 0x3C : 0x3D;
+  temOLED = presente(endereco);
+  if (temOLED) {
+    oled.setI2CAddress(endereco << 1);
+    oled.begin();
+    oled.setFont(u8x8_font_chroma48medium8_r);
+    oled.drawString(0, 0, "JSAmp | ArdBook");
+  }
+  if (!ina.begin()) {
+    Serial.println(F("ERRO: INA219 ausente"));
+    if (temOLED) oled.drawString(0, 2, "ERRO INA219");
+    while (true) delay(1000);
+  }
+  ina.setCalibration_16V_400mA();
+  Serial.println(F("t,shunt_mV,raw_mA,bus_V,local_mA"));
+}
+void loop() {
+  unsigned long agora = millis();
+  if (agora - anterior < INTERVALO) return;
+  anterior = agora;
+  if (!presente(0x40)) {
+    Serial.println(F("ERRO: INA219 desconectado"));
+    if (temOLED) { oled.clear(); oled.drawString(0, 0, "ERRO INA219"); }
+    return;
+  }
+  float shunt = ina.getShuntVoltage_mV();
+  float bruto = ina.getCurrent_mA();
+  float v = ina.getBusVoltage_V(); // VIN- em relação ao GND
+  float i = A * bruto + B;
+  Serial.print(agora / 1000.0, 3);
+  Serial.print(','); Serial.print(shunt, 3);
+  Serial.print(','); Serial.print(bruto, 3);
+  Serial.print(','); Serial.print(v, 3);
+  Serial.print(','); Serial.println(i, 3);
+  if (temOLED) {
+    oled.drawString(0, 0, "JSAmp | ArdBook");
+    linha(2, "I ", i, 2, " mA");
+    linha(4, "V ", v, 3, " V");
+    linha(6, "P ", i*v, 2, " mW");
+  }
+}
+```
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel JSPlotly
+
+Carregue [JSAmp](../apps/JSAmp.js) no Ace e pressione *Add*. Use Chromium em HTTPS ou localhost, feche o monitor serial e selecione *Conectar USB*. Na versão v5, o painel aparece abaixo do conjunto ecrã e Ace, ocupando quase toda a largura disponível. O LED verde indica a porta aberta; as medidas aparecem quando chegam registros válidos.
+
+O painel exibe corrente corrigida, tensão na carga e potência calculada, três gráficos temporais lado a lado em telas largas (empilhados em telas estreitas), média, desvio-padrão, mínimo e máximo das últimas 20 leituras e o passo nominal. A janela temporal pode ser de 10, 30 ou 60 s. A média móvel de 1, 5, 10 ou 20 amostras aparece como curva adicional no gráfico de corrente. A opção de pausa interrompe o armazenamento local, não o firmware. Limpar remove a série e as capturas, mantendo a calibração. Nova conexão reinicia a série e a calibração. Exporte antes de reconectar. CSV guarda até 20000 registros recentes; HTML inclui imagem do gráfico e dados CSV.
+
+## Calibração instrumental
+
+Insira um multímetro em série e selecione duas posições do potenciômetro que produzam correntes bem separadas, respeitando os limites dos componentes. Para cada carga, informe a corrente de referência em mA, aguarde pelo menos 20 novas leituras estáveis e pressione Capturar 1 ou Capturar 2. Pressione *Aplicar = Add*. Os coeficientes são calculados conforme a @eq-jsamp-cal.
+
+$$
+a=\frac{I_{r2}-I_{r1}}{I_{m2}-I_{m1}},\qquad b=I_{r1}-aI_{m1}.
+$$ {#eq-jsamp-cal}
+
+$$
+I_{cal}=aI_m+b.
+$$ {#eq-jsamp-correct}
+
+A @eq-jsamp-correct corrige os registros anteriores e futuros no painel; a potência é recalculada. A corrente bruta permanece no CSV. A calibração do painel não modifica o OLED: para transferi-la, edite os coeficientes `A` e `B` no sketch, grave novamente e, se desejar comparar o painel com o OLED, aplique os mesmos coeficientes no painel. O painel sempre calibra a corrente bruta, sem dupla correção. Avalie um terceiro ponto independente.
+
+### A matemática por trás do botão Aplicar {.unnumbered}
+
+Exemplo exclusivamente didático: médias brutas de 3,10 e 29,80 mA, referências de 3,00 e 30,00 mA. Assim, $a=27/26,7\approx1,011236$ e $b\approx-0,134831$ mA. Uma leitura de 15,00 mA passa a aproximadamente 15,034 mA. Os números são simulados, não resultados de bancada.
+
+## Experimento 1 — Lei de Ohm {.unnumbered}
+
+O potenciômetro do JSVolt era empregado como divisor de tensão; no JSAmp, ele funciona como reostato, alterando a resistência da carga e, consequentemente, a corrente. Para um potenciômetro linear, seja $x$ a fração do curso elétrico medida a partir do extremo de menor resistência ($0\leq x\leq 1$). A @eq-jsamp-pot descreve a função de transferência ideal, com $R_{pot,max}=1000\ \Omega$ e $R_f=100\ \Omega$.
+
+$$
+R_L(x)=R_f+xR_{pot,max},\qquad I(x)=\frac{V_s}{R_{sh}+R_f+xR_{pot,max}}.
+$$ {#eq-jsamp-pot}
+
+A sensibilidade ao ajuste é dada pela @eq-jsamp-pot-sens. A relação é hiperbólica, e a magnitude da sensibilidade é maior nas proximidades da resistência mínima. O resistor fixo limita a corrente mesmo quando a resistência ajustada tende a zero.
+
+$$
+\frac{dI}{dx}=-\frac{V_sR_{pot,max}}{(R_{sh}+R_f+xR_{pot,max})^2}.
+$$ {#eq-jsamp-pot-sens}
+
+Com a alimentação ligada, varie lentamente o potenciômetro dentro da faixa admissível. Registre corrente, tensão e potência. A @tbl-jsamp-loads apresenta previsões para uma fonte ideal de 5 V, shunt de 0,1 Ω e resistor fixo de 100 Ω. Use as resistências e a tensão efetivamente medidas para comparações experimentais.
+
+| Resistência do pot (Ω) | Corrente (mA) | Potência na carga total (mW) |
+|---:|---:|---:|
+| 0 | 49.950 | 249.501 |
+| 250 | 14.282 | 71.388 |
+| 500 | 8.332 | 41.653 |
+| 750 | 5.882 | 29.405 |
+| 1000 | 4.545 | 22.723 |
+
+: Previsões teóricas para o ensaio com carga variável. {#tbl-jsamp-loads}
+
+### Resultados experimentais {.unnumbered}
+
+::: {#fig-jsamp-extremos layout-nrow=2}
+
+![Knob no extremo de resistência máxima: corrente de 4,30 mA.](../figuras/jsamp/result/jsamp_foto_Imin.jpeg){width="85%"}
+
+![Knob no extremo de resistência mínima: corrente de 52,20 mA.](../figuras/jsamp/result/jsamp_foto_Imax.jpeg){width="85%"}
+
+Indicações locais do OLED nos dois extremos do ajuste do potenciômetro de 1 kΩ.
+:::
+
+| Grandeza | Resistência máxima | Resistência mínima |
+|---|---:|---:|
+| Corrente (mA) | 4,30 | 52,20 |
+| Tensão na carga (V) | 5,052 | 4,972 |
+| Potência na carga (mW) | 21,72 | 259,54 |
+| Corrente teórica a 5 V (mA) | 4,54 | 49,95 |
+| Potência teórica a 5 V (mW) | 22,72 | 249,50 |
+
+: Comparação entre as indicações experimentais da @fig-jsamp-extremos e as previsões para componentes nominais e fonte ideal. {#tbl-jsamp-extremos}
+
+A potência exibida é consistente com a @eq-jsamp-power: $5,052\times4,30\approx21,72$ mW e $4,972\times52,20\approx259,54$ mW. Essa concordância é algébrica, não uma validação independente da potência, pois ela é calculada a partir das mesmas leituras de corrente e tensão.
+
+A resistência aparente da carga energizada pode ser estimada pela @eq-jsamp-r-aparente.
+
+$$
+R_{L,ap}=\frac{V_{bus}}{I}.
+$$ {#eq-jsamp-r-aparente}
+
+Nos extremos, obtêm-se aproximadamente 1174,9 Ω e 95,25 Ω, respectivamente. O segundo valor é inferior aos 99–100 Ω medidos no resistor fixo, mesmo antes de considerar o potenciômetro. Essa discrepância merece investigação: confira a resistência com o circuito desenergizado, os caminhos de corrente e a indicação de corrente com um multímetro em série. A tensão real de alimentação, por si só, não explica a discrepância de $V_{bus}/I$. Não se deve ajustar a calibração apenas para forçar concordância com valores nominais.
+
+![Resposta temporal de corrente, tensão e potência durante o giro do potenciômetro.](../figuras/jsamp/result/jsamp_res2.webp){#fig-jsamp-pot-response width="100%"}
+
+Na @fig-jsamp-pot-response, a corrente cresce com a diminuição da resistência, alcança um patamar de aproximadamente 52 mA e retorna a valores próximos de 4 mA. A potência acompanha predominantemente a corrente, porque a tensão varia relativamente pouco. A tensão, por sua vez, apresenta uma depressão coincidente com o patamar de corrente máxima. Os gráficos apresentam eixos verticais independentes e autoescala: a aparente amplitude da queda de tensão deve ser interpretada à luz dos valores numéricos. A forma temporal não representa diretamente a função de transferência em relação ao ângulo, pois a velocidade de giro não foi registrada.
+
+### Alimentação não ideal: resistência série equivalente {.unnumbered}
+
+Para interpretar a queda de tensão, representamos o conjunto de alimentação e medição por uma fonte equivalente de Thévenin, com tensão aproximadamente constante $E$ e resistência série aparente $R_{eq}$, conforme a @eq-jsamp-thevenin.
+
+$$
+V_{bus}=E-I R_{eq}.
+$$ {#eq-jsamp-thevenin}
+
+A partir das duas indicações do OLED da @fig-jsamp-extremos, temos:
+
+$$
+\Delta V=4,972-5,052=-0,080\ \mathrm{V},\qquad
+\Delta I=(52,20-4,30)\times10^{-3}=0,04790\ \mathrm{A}.
+$$ {#eq-jsamp-deltas}
+
+$$
+R_{eq}\approx-\frac{\Delta V}{\Delta I}
+=\frac{0,080}{0,04790}\approx1,67\ \Omega.
+$$ {#eq-jsamp-req}
+
+O intercepto estimado é $E\approx5,052+0,00430\times1,67\approx5,059$ V. O valor de 1,67 Ω inclui potencialmente a alimentação USB, cabos, trilhas, contatos e o shunt (0,1 Ω nominal). Trata-se de uma estimativa aparente de dois pontos, condicionada à estabilidade da alimentação e à qualidade das medidas, não de uma determinação isolada da resistência interna da fonte. Para validar o modelo, registre vários pares $(I,V_{bus})$ em condições estacionárias e ajuste uma reta de tensão em função da corrente. A inclinação negativa fornece uma estimativa de $R_{eq}$; os resíduos permitem avaliar a adequação do modelo linear.
+
+## Experimento 2 — Repetibilidade e filtragem {.unnumbered}
+
+Com carga constante, adquira ao menos 60 s. Compare a curva corrigida e a média móvel para N = 1, 5 e 20. Exporte o CSV para calcular o DP de cada série. Faça uma transição entre duas posições admissíveis do potenciômetro e observe a diferença temporal entre as curvas. Não confunda suavização com calibração.
+
+## Experimento 3 — Instrumento autônomo {.unnumbered}
+
+Desconecte o USB do computador e alimente o Nano por um power bank USB. Mantenha o circuito de teste alimentado pelas trilhas de 5 V e GND do Nano. Observe as medidas no OLED e registre manualmente. Reconecte ao computador e compare a indicação local com a estação virtual. O OLED indica corrente corrigida pelos coeficientes do firmware, enquanto o painel possui sua própria calibração.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO
+
+## Processamento digital {.unnumbered}
+
+A média e o desvio-padrão amostral de n leituras são dados pela @eq-jsamp-stats.
+
+$$
+\bar I=\frac{1}{n}\sum_{k=1}^{n} I_k,\qquad s=\sqrt{\frac{\sum_{k=1}^{n}(I_k-\bar I)^2}{n-1}}.
+$$ {#eq-jsamp-stats}
+
+A média móvel causal da @eq-jsamp-filter reduz flutuações rápidas, mas introduz atraso. A série filtrada só é definida após N leituras e reinicia após lacunas superiores a 0,45 s.
+
+$$
+y[k]=\frac{1}{N}\sum_{j=0}^{N-1}I[k-j].
+$$ {#eq-jsamp-filter}
+
+Para ruído branco independente, o DP da média é idealmente o DP original dividido por $\sqrt{N}$. A 5 Hz, N=20 implica atraso de grupo nominal de 1,9 s. O filtro digital não elimina aliasing já ocorrido, não corrige offset e não aumenta a resolução física do conversor. A frequência de Nyquist nominal da série serial é 2,5 Hz; ela não é a frequência interna do ADC.
+
+### Repetibilidade em baixa corrente {.unnumbered}
+
+Na @fig-jsamp-pot-response, as últimas 20 leituras apresentam média de 4,225 mA, DP de 0,044 mA, mínimo de 4,20 mA e máximo de 4,30 mA. A tensão de shunt indicada no instante final é de 0,420 mV, correspondente a 4,20 mA para o shunt nominal. O desvio-padrão relativo é calculado pela @eq-jsamp-rsd.
+
+$$
+DPR=100\frac{s}{\bar I}=100\frac{0,044}{4,225}\approx1,04\%.
+$$ {#eq-jsamp-rsd}
+
+Em baixa corrente, o passo nominal de 0,1 mA representa uma fração maior do sinal. A média de 20 leituras pode ter casas decimais adicionais, mas isso não demonstra aumento da resolução física ou da exatidão. O DP descreve a dispersão nessa janela particular; não representa a incerteza total de medição.
+
+## Do sensor ao instrumento científico {.unnumbered}
+
+O INA219 é um subsistema de medição: transforma a corrente em uma diferença de potencial e fornece dados digitais. O JSAmp acrescenta alimentação, processamento, interface humana, protocolo de comunicação e procedimentos de caracterização. O potenciômetro permite controlar fisicamente a carga de teste. O OLED fornece indicação local; a estação JSPlotly permite registro, visualização, análise estatística e calibração.
+
+O caráter científico do protótipo decorre da definição explícita do mensurando, do modelo de medição, da possibilidade de comparação com referências e da avaliação das limitações metrológicas. A presença de um display, isoladamente, não garante exatidão, rastreabilidade ou adequação a qualquer aplicação. Para isso são necessários ensaios, documentação e avaliação de incerteza.
+
+Essa arquitetura modular permite ao aprendiz substituir o subsistema sensor, adaptar o firmware e construir novos instrumentos para outros mensurandos, preservando a lógica de aquisição, tratamento e visualização. É uma ponte entre os protótipos anteriores do ArdBook e futuros sistemas de instrumentação científica autônoma.
+:::
+
+::: {.callout-tip title="Uso de multímetro"}
+Desligue a fonte. Insira o multímetro em série entre VIN− e a carga, usando COM e a entrada de corrente protegida por fusível, inicialmente em faixa adequada. Para medir tensão, desligue novamente, retire o multímetro do circuito de corrente, restaure a ligação e mude a ponta para o borne V; então conecte em paralelo à carga. A resistência interna do amperímetro de referência pode alterar a corrente. Nunca coloque o multímetro em modo corrente diretamente sobre a fonte.
+:::
+
+## Referências
+
+- Texas Instruments. *INA219*. <https://www.ti.com/product/INA219>
+- Adafruit. *INA219 Arduino Library*. <https://github.com/adafruit/Adafruit_INA219>
+- U8g2. *Arduino monochrome display library*. <https://github.com/olikraus/u8g2>
+- MDN. *Web Serial API*. <https://developer.mozilla.org/en-US/docs/Web/API/Web_Serial_API>

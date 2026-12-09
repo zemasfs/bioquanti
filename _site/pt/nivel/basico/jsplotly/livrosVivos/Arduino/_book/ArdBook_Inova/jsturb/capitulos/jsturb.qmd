@@ -1,0 +1,163 @@
+---
+title: "JSTurb: turbidimetria com Arduino e Web Serial"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+O JSTurb é um protótipo educacional de instrumento óptico que associa uma sonda de turbidez, seu módulo condicionador, um Arduino Nano clássico (ATmega328P) e o JSPlotly. A aquisição é transmitida exclusivamente por USB (Web Serial), sem rede Wi-Fi. O mensurando de interesse é a turbidez da suspensão; a sonda transduz alterações ópticas em sinal elétrico, o Arduino digitaliza a tensão e o software estima uma resposta relativa mediante calibração.
+
+**Depois de explorar, você consegue:**
+
+- distinguir turbidimetria de nefelometria;
+- adquirir e interpretar tensão e códigos ADC;
+- construir uma escala relativa de turbidez e avaliar suas limitações;
+- investigar diluições, sedimentação, sensibilidade e repetibilidade.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Turbidimetria e nefelometria
+
+Partículas suspensas modificam a propagação da radiação por espalhamento e absorção. Na turbidimetria de transmissão, observa-se a redução do fluxo que chega ao detector no sentido de propagação do feixe. Na nefelometria, observa-se a radiação espalhada em uma direção definida, frequentemente a 90° em relação ao feixe incidente. A geometria, o comprimento de onda, o tamanho e o índice de refração das partículas influenciam a resposta.
+
+Para uma intensidade transmitida $I$ e uma intensidade de referência $I_0$, a transmitância e a atenuação aparente são
+
+$$
+T=\frac{I}{I_0},\qquad A_{\mathrm{ap}}=-\log_{10}T.
+$$ {#eq-jsturb-trans}
+
+Um modelo simplificado de extinção em meio homogêneo é
+
+$$
+I=I_0\exp(-\mu_{\mathrm{ext}}l),
+$$ {#eq-jsturb-ext}
+
+em que $l$ é o caminho óptico e $\mu_{\mathrm{ext}}$ é o coeficiente de extinção em unidades de comprimento inverso. Espalhamento múltiplo, luz parasita e geometria finita podem invalidar essa aproximação. A tensão do módulo não deve ser identificada diretamente com intensidade óptica sem caracterização do ganho e do deslocamento eletrônico.
+
+## Digitalização e escala relativa
+
+O ADC de 10 bits do Nano fornece códigos de 0 a 1023. Para a referência nominal de 5 V, a resolução ideal é aproximadamente $5/1024=4{,}88$ mV por código. A conversão adotada para visualização é a aproximação de extremos
+
+$$
+\widehat V=V_{\mathrm{ref}}\frac{D}{1023}.
+$$ {#eq-jsturb-adc}
+
+O firmware transmite a média de 32 leituras a cada 250 ms. A tensão de referência deve ser medida sob carga e informada no painel. A escala relativa utiliza as tensões médias $V_c$ e $V_t$ de uma referência clara e de uma suspensão turva, respectivamente:
+
+$$
+J=100\frac{V-V_c}{V_t-V_c}.
+$$ {#eq-jsturb-index}
+
+A escala vale 0% e 100% nessas duas referências; valores externos não são truncados. Não representa porcentagem de sólidos, transmitância nem NTU. A calibração pode ser realizada independentemente do sentido da resposta do módulo. Para expressar resultados em unidades de turbidez é necessária calibração com padrões adequados, caracterização da geometria e validação contra método de referência; este protótipo não é um nefelômetro certificado.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+| Componente | Especificação |
+|---|---|
+| Microcontrolador | Arduino Nano clássico, ATmega328P, 5 V |
+| Sensor | Sonda óptica de turbidez e módulo condicionador |
+| Alimentação | USB 5 V |
+| Outros | Protoboard, jumpers, recipientes, água e suspensão |
+
+![Sonda e módulo disponíveis para o protótipo; a face com as inscrições dos terminais deve ser conferida antes de energizar.](../figuras/jsturb/fotos/jsturb_sensor.webp){#fig-jsturb-sensor width="55%"}
+
+| Terminal funcional do módulo | Conexão |
+|---|---|
+| VCC (se especificado para 5 V) | 5V do Nano |
+| GND | GND do Nano |
+| AO ou saída A/D em modo analógico | A0 do Nano |
+| DO, se existente | Não conectado |
+
+Conecte a sonda ao condicionador conforme as inscrições e documentação da variante adquirida. A fotografia mostra somente o verso da placa Sensor v1.1; a ordem física dos terminais e as cores dos fios não foram confirmadas. Não energize até identificar os pinos. Confira a tensão de saída com multímetro antes de ligá-la ao A0: deve permanecer entre GND e a alimentação efetiva do Nano. O SEN0189 é um exemplo de módulo semelhante com saída especificada de 0 a 4,5 V, mas não foi confirmada a identidade do exemplar fotografado. Não mergulhe o conector ou partes não seladas.
+
+![Esquema funcional proposto; as ligações representam funções e não a posição física dos pinos.](../figuras/jsturb/circ/jsturb_circ.png){#fig-jsturb-circ width="100%"}
+
+## Sketch
+
+Selecione Arduino Nano e o processador correspondente no Arduino IDE. Use 115200 baud. O protocolo é CSV com duas colunas: tempo em segundos e média do ADC.
+
+```{.cpp filename="JSTurb.ino"}
+const byte PINO = A0;
+const byte N = 32;
+const unsigned long INTERVALO = 250;
+unsigned long anterior = 0;
+void setup() {
+  Serial.begin(115200);
+  analogReference(DEFAULT);
+  Serial.println("t,adc");
+}
+void loop() {
+  unsigned long agora = millis();
+  if (agora - anterior < INTERVALO) return;
+  anterior = agora;
+  unsigned long soma = 0;
+  for (byte i=0; i<N; i++) { soma += analogRead(PINO); delay(2); }
+  Serial.print(agora / 1000.0, 3);
+  Serial.print(',');
+  Serial.println(soma / float(N), 3);
+}
+```
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel JSPlotly
+
+Carregue [JSTurb](../apps/JSTurb.txt) no Ace e pressione *Add*. Em navegador compatível com Web Serial, servido por HTTPS ou localhost, feche o monitor serial, pressione **Conectar USB** e selecione a porta. O gráfico começa automaticamente. Informe a Vref medida. O primeiro gráfico apresenta a tensão estimada; o segundo apresenta o índice após calibração. O painel calcula média e desvio-padrão amostral das últimas 20 aquisições, exporta CSV e um relatório HTML com imagens dos gráficos e dados. O gráfico exibe até 1000 registros e o armazenamento mantém até 20000 registros recentes. Limpar remove os registros, preservando a calibração.
+
+## Calibração instrumental
+
+Com água clara, aguarde estabilização e pressione **Capturar clara**. Substitua pela suspensão de referência, mantendo a geometria e a temperatura; aguarde pelo menos 20 novas aquisições e pressione **Capturar turva**. Pressione **Aplicar = Add**. O índice é recalculado também para os registros anteriores, usando a mesma calibração. Registre as duas referências e a Vref no caderno de laboratório. Evite saturação do ADC e referências pouco separadas.
+
+## Experimento 1 — Diluições sucessivas
+
+Prepare uma suspensão diluída de leite em água como referência turva e faça diluições volumétricas com a mesma água. Para cada mistura, registre a fração de suspensão original $f=V_{\mathrm{estoque}}/V_{\mathrm{final}}$ e a média de tensão. Mantenha a geometria e controle bolhas. Construa um gráfico de tensão ou índice em função de $f$, investigue a faixa aproximadamente linear e verifique uma diluição intermediária independente. A suspensão de leite é apenas um material didático, não um padrão de NTU.
+
+## Experimento 2 — Sedimentação
+
+Prepare uma suspensão diluída de argila, homogeneíze e mantenha o sensor fixo, sem contato com o fundo. Inicie a aquisição e acompanhe a resposta durante a sedimentação. Exporte os dados e compare diferentes intervalos temporais. Um modelo empírico possível é
+
+$$
+J(t)=J_\infty+(J_0-J_\infty)e^{-t/\tau_s}.
+$$ {#eq-jsturb-sed}
+
+O parâmetro $\tau_s$ é uma constante de tempo aparente; o modelo não é uma lei universal de sedimentação. Evite interpretar alterações da resposta como concentração absoluta sem calibração específica.
+
+## Experimento 3 — Repetibilidade
+
+Retire, enxágue e reposicione a sonda na mesma amostra em cinco ensaios. Compare as médias de cada ensaio e sua dispersão. Diferencie ruído de curto prazo de variabilidade de reposicionamento. Registre iluminação, temperatura e presença de bolhas.
+
+## Resultados experimentais
+
+Seção reservada para fotografias, capturas e dados reais obtidos na bancada. Nenhum resultado foi simulado ou apresentado como medição realizada.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## Metrologia
+
+A sensibilidade instrumental pode ser estimada pela inclinação $S=\Delta V/\Delta f$ em uma faixa de diluições. A resolução nominal do ADC não equivale à resolução em turbidez, pois a conversão depende da sensibilidade e do ruído. A repetibilidade avalia a dispersão sob condições definidas, não a exatidão em relação a um método de referência.
+
+## Processamento digital
+
+O sketch utiliza uma média em bloco de 32 amostras. Para ruídos independentes de variância igual, o desvio-padrão da média é $\sigma/\sqrt{32}$; ruídos correlacionados podem não seguir essa redução. A taxa nominal de saída de 4 Hz implica frequência de Nyquist de 2 Hz para a série transmitida. A média em bloco não assegura rejeição de todas as frequências que podem gerar aliasing.
+:::
+
+::: {.callout-tip title="Uso de multímetro"}
+Meça a alimentação entre 5V e GND e a saída AO em relação ao GND, antes e depois de introduzir a sonda nas referências. Compare a leitura do multímetro com a média do painel. Não use a escala de corrente em paralelo com a saída.
+:::
+
+::: {.callout-tip title="Uso de osciloscópio"}
+Com o circuito alimentado por USB, conecte a referência da ponta ao GND comum e observe AO em acoplamento DC. Compare o nível contínuo, o ruído e o transitório quando a amostra é substituída. Utilize a configuração de atenuação correta e não conecte a garra de terra a um ponto de potencial diferente do GND.
+:::
+
+## Referências
+
+- DFRobot. [Gravity: Analog Turbidity Sensor, SEN0189](https://wiki.dfrobot.com/sen0189). Referência de um módulo semelhante, não identificação do exemplar.
+- US EPA. [Method 180.1: Determination of Turbidity by Nephelometry](https://nepis.epa.gov/Exe/ZyPURL.cgi?Dockey=P1017IZ4.TXT), 1993.

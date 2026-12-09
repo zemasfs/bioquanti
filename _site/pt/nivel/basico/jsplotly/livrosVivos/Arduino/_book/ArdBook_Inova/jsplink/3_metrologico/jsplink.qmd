@@ -1,0 +1,378 @@
+---
+title: "JSPlink: do piscar de um LED à metrologia e à análise de sinais"
+---
+
+::: {.callout-note}
+# CONTEXTO ![](../figuras/icons/tronco_bg.png){width=7%}
+
+**JSPlink** é formado por um Arduino Nano, um LED externo, um resistor e um painel JSPlotly. Retoma a atividade de piscar um LED, agora como plataforma experimental de geração, registro e análise de sinais. Permite variar os tempos ligado e desligado, a excitação por PWM e as flutuações temporais e de amplitude. O painel apresenta o sinal no domínio do tempo, seu espectro de Fourier e indicadores estatísticos do gerador.
+
+Neste último protótipo, revisitamos conceitos desenvolvidos ao longo do ArdBook: temporização, aquisição de dados, processamento digital, sensibilidade, resolução, precisão, repetibilidade e limitações da observação. Ao contrário de uma montagem com sensor, o JSPlink registra a telemetria dos comandos do Arduino: não mede diretamente a intensidade luminosa do LED. Um multímetro, um osciloscópio ou um sensor óptico podem complementar a investigação.
+
+**Depois de explorar, você consegue:**
+
+- relacionar duração, período, frequência e ciclo de trabalho;
+- distinguir o envelope de piscada da portadora PWM;
+- interpretar a frequência fundamental e seus harmônicos;
+- avaliar a dispersão de amplitudes e tempos mediante média e desvio-padrão;
+- reconhecer o efeito de um filtro digital de média móvel;
+- diferenciar uma grandeza comandada, uma estimativa teórica e uma medição independente.
+:::
+
+::: {.callout-important}
+# FUNDAMENTOS ![](../figuras/icons/ramo_bg.png){width=7%}
+
+## Do Blink à modulação de sinais
+
+Sejam $t_{\mathrm{ON}}$ e $t_{\mathrm{OFF}}$ os tempos durante os quais o envelope de acionamento permanece ligado e desligado. O período $T$, a frequência nominal $f_0$ e a fração de tempo ligado $d_b$ são:
+
+$$
+T=t_{\mathrm{ON}}+t_{\mathrm{OFF}},\qquad f_0=\frac{1}{T},\qquad d_b=\frac{t_{\mathrm{ON}}}{T}.
+$${#eq-jsplink-blink}
+
+Use os tempos em segundos para obter $f_0$ em hertz (Hz). Por exemplo, 500 ms em cada estado correspondem a $T=1$ s, $f_0=1$ Hz e $d_b=0,5$. Reduzir ambos os tempos pela metade duplica a frequência, sem alterar a fração de tempo ligado.
+
+## Excitação elétrica por PWM
+
+O Arduino Nano clássico (ATmega328P) dispõe de saídas PWM (*pulse width modulation*). No pino D9, a portadora opera nominalmente a aproximadamente 490 Hz, nas condições usuais da biblioteca Arduino. Durante ON, o comando `analogWrite()` determina o ciclo de trabalho da portadora; durante OFF, a saída fica em nível baixo. O LED interno D13 indica o envelope ON/OFF, mas não recebe o PWM de brilho do D9.
+
+Se $D$ é o valor percentual do comando PWM, definimos $d_p=D/100$. Para uma saída ideal entre 0 V e $V_H$, a tensão média durante ON é:
+
+$$
+\overline V_{\mathrm{ON}}=V_H d_p.
+$${#eq-jsplink-vpwm}
+
+Considerando também os intervalos OFF, para um sinal periódico sem perturbações, a média em ciclos completos de piscada é aproximadamente:
+
+$$
+\overline V_{\mathrm{ciclo}}=V_H d_p d_b.
+$${#eq-jsplink-vtotal}
+
+A segunda relação pressupõe média sobre muitos pulsos da portadora, desconsiderando efeitos de comutação e de fase nas bordas. O nível alto real pode diferir de 5 V. Para $V_H=5$ V, $D=50\%$ e $d_b=0,5$, as médias nominais são 2,5 V durante ON e 1,25 V no ciclo completo. A tensão instantânea de D9, entretanto, alterna entre níveis próximos de 0 e 5 V, não entre 0 e 2,5 V.
+
+O LED converte parte da energia elétrica em luz. O resistor em série limita a corrente. Para uma estimativa durante um pulso alto, com tensão direta $V_F$ do LED:
+
+$$
+I_{\mathrm{ON}}\approx\frac{V_H-V_F}{R}.
+$${#eq-jsplink-corrente}
+
+Por exemplo, com $R=1\,\mathrm{k\Omega}$, $V_H=5$ V e $V_F=3$ V, resulta aproximadamente 2 mA. A tensão direta depende da corrente, da temperatura e do LED. Nem a corrente nem a intensidade luminosa são medidas pelo sketch. A percepção de brilho também não precisa ser linear com a excitação.
+
+## Frequências e percepção visual
+
+A frequência de piscada $f_0$ descreve a alternância ON/OFF; a frequência da portadora PWM descreve a comutação rápida durante ON. São duas escalas temporais distintas. Ao elevar $f_0$, pode tornar-se difícil distinguir os intervalos ligado e desligado, embora o comando permaneça variável. O limiar de fusão da cintilação não é universal: depende da pessoa, luminosidade, contraste e condições de observação. Explore frequências rápidas preferencialmente no simulador, sem exposição física à cintilação.
+
+## Perturbações aleatórias e repetibilidade
+
+O JSPlink permite introduzir duas perturbações independentes: o **ruído temporal** (*timing jitter*) modifica as durações ON e OFF, enquanto o **ruído de amplitude** modifica o comando PWM a cada novo estado ON. O sketch utiliza números pseudoaleatórios com distribuição aproximadamente uniforme, com limites impostos pelo programa. Não se trata necessariamente de ruído branco contínuo no tempo.
+
+Para um conjunto de $n$ valores $x_i$ obtidos sob condições fixas, a média e o desvio-padrão amostral são:
+
+$$
+\overline{x}=\frac{1}{n}\sum_{i=1}^{n}x_i,
+$${#eq-jsplink-media}
+
+$$
+s_x=\sqrt{\frac{\sum_{i=1}^{n}(x_i-\overline{x})^2}{n-1}}.
+$${#eq-jsplink-desvio}
+
+O coeficiente de variação, para média positiva e não próxima de zero, expressa a dispersão relativa:
+
+$$
+CV=100\frac{s_x}{\overline{x}}\quad(\%).
+$${#eq-jsplink-cv}
+
+A média representa a tendência central, enquanto o desvio-padrão caracteriza a dispersão. A precisão e a repetibilidade de uma medição se referem à concordância entre resultados obtidos em condições especificadas. Aqui, a dispersão caracteriza a **repetibilidade dos comandos do gerador**, e não diretamente uma medição de luz. Um desvio pequeno não assegura exatidão. Tampouco um desvio elevado é, neste experimento, necessariamente um defeito: as perturbações são deliberadamente introduzidas.
+:::
+
+::: {.callout-caution}
+# MONTAGEM ![](../figuras/icons/folha_bg.png){width=7%}
+
+## Materiais
+
+- Arduino Nano clássico (ATmega328P), cabo USB de dados e protoboard;
+- LED azul (ou LED de outra cor), resistor de 1 kΩ e fios jumper;
+- Arduino IDE e navegador compatível com Web Serial (Chrome/Edge);
+- opcionalmente, multímetro digital e osciloscópio DSO-152 ou equivalente.
+
+## Ligações elétricas
+
+| Origem | Destino | Função |
+|:--|:--|:--|
+| `D9` | Resistor de 1 kΩ | Saída PWM |
+| Outra extremidade do resistor | Ânodo do LED | Limitação de corrente |
+| Cátodo do LED | `GND` | Referência elétrica |
+| `D13` | LED interno (já montado) | Indicação do envelope |
+| USB | Computador | Alimentação e comunicação serial |
+
+Identifique a polaridade do LED: normalmente o terminal mais longo é o ânodo, e o lado achatado do encapsulamento indica o cátodo. Confira as marcações do Nano e não retire o resistor limitador. Desligue a alimentação antes de modificar a montagem.
+
+![Montagem do JSPlink com Arduino Nano, resistor de 1 kΩ e LED azul externo. O LED interno não exige conexão adicional.](../figuras/jsplink/circuito/jsplink_circ.png){#fig-jsplink-circ width="95%"}
+
+## Sketch
+
+O sketch utiliza `micros()` para temporizar os eventos sem `delay()`. Os comandos chegam pela serial a 115200 baud; a mensagem `C,on_us,off_us,duty_pct,timing_pct,amplitude_pp` configura o gerador, enquanto `S` interrompe o acionamento. Cada mudança de estado produz uma linha `E,t_us,on,pwm,period_us`: instante, estado do envelope, código PWM (0–255) e último período registrado em microssegundos. O valor do período é atualizado nas bordas de subida; não representa uma medida óptica.
+
+[Baixar sketch JSPlink v2](../sketches/JSPlink_v2.ino).
+
+
+```{.cpp filename="JSPlink_v2.ino"}
+// ArdBook - JSPlink v2 | Nano ATmega328P | D9 PWM, D13 envelope
+// C,on_us,off_us,duty_pct,timing_pct,amplitude_pp ; S = stop
+// E,t_us,on,pwm,period_us : eventos do comando fisico, nao medicao optica
+const byte LED_PWM=9;
+unsigned long onUs=500000,offUs=500000,edge=0,duration=0,lastRise=0,period=0;
+int duty=30,timing=0,amplitude=0,pwm=0;
+bool active=false,running=false,haveRise=false;
+char buf[80]; byte pos=0; bool overflow=false;
+void report(unsigned long now){
+  Serial.print(F("E,"));Serial.print(now);Serial.print(',');Serial.print(active);Serial.print(',');Serial.print(pwm);Serial.print(',');Serial.println(period);
+}
+unsigned long varied(unsigned long base){
+  long delta=(long)base*timing/100;
+  return max(5000L,(long)base+random(-delta,delta+1));
+}
+void setEdge(bool state){
+  active=state;duration=varied(state?onUs:offUs);
+  if(state)pwm=(constrain(duty+random(-amplitude,amplitude+1),0,100)*255L+50)/100;
+  else pwm=0;
+  digitalWrite(LED_BUILTIN,state?HIGH:LOW);analogWrite(LED_PWM,pwm);
+  edge=micros();
+  if(state){if(haveRise)period=edge-lastRise;lastRise=edge;haveRise=true;}
+  report(edge);
+}
+void stopLED(){running=false;active=false;pwm=0;period=0;haveRise=false;digitalWrite(LED_BUILTIN,LOW);analogWrite(LED_PWM,0);report(micros());}
+void command(){
+  long a,b,c,d,e;
+  if(buf[0]=='S'&&buf[1]==0){stopLED();Serial.println(F("STOP"));return;}
+  if(sscanf(buf,"C,%ld,%ld,%ld,%ld,%ld",&a,&b,&c,&d,&e)==5){
+    onUs=constrain(a,5000L,5000000L);offUs=constrain(b,5000L,5000000L);
+    duty=constrain(c,0L,100L);timing=constrain(d,0L,50L);amplitude=constrain(e,0L,50L);
+    period=0;haveRise=false;running=true;setEdge(true);Serial.println(F("ACK"));
+  }
+}
+void setup(){pinMode(LED_BUILTIN,OUTPUT);pinMode(LED_PWM,OUTPUT);Serial.begin(115200);randomSeed(analogRead(A1)^micros());digitalWrite(LED_BUILTIN,LOW);analogWrite(LED_PWM,0);}
+void loop(){
+  while(Serial.available()){
+    char c=Serial.read();
+    if(c=='\n'){if(!overflow){buf[pos]=0;command();}pos=0;overflow=false;}
+    else if(c!='\r'){if(pos<sizeof(buf)-1)buf[pos++]=c;else overflow=true;}
+  }
+  if(running && (unsigned long)(micros()-edge)>=duration)setEdge(!active);
+}
+```
+
+A função `varied()` introduz flutuações nas durações e preserva um limite inferior de 5 ms. A função `setEdge()` atualiza as saídas e informa o evento ao painel. O intervalo efetivo também depende do tempo de execução do programa e da comunicação serial; não confunda a granularidade nominal de `micros()` (4 µs no Nano clássico a 16 MHz) com exatidão temporal de 4 µs. As saídas iniciam desligadas; a conexão por si só não inicia o LED.
+:::
+
+::: {.callout-tip}
+# EXPERIMENTO ![](../figuras/icons/flor_bg.png){width=7%}
+
+## Operação do painel
+
+1. Monte o circuito conforme @fig-jsplink-circ e carregue o sketch v2 no Nano. Feche o Monitor Serial.
+2. No JSPlotly, carregue [JSPlink v3](../apps/JSPlink_v3.txt) no Ace e pressione *Add*. O arquivo TXT contém código JavaScript.
+3. Para estudar sem hardware, selecione *Simulação* e pressione *Iniciar LED*.
+4. Para operação física, pressione *Conectar Arduino*, selecione a porta serial e aguarde a confirmação. Pressione *Iniciar LED*.
+5. Ajuste os tempos ON/OFF, a excitação PWM e os dois ruídos. Durante a execução, alterações são enviadas ao soltar o slider; *Aplicar parâmetros* também envia a configuração. A alteração reinicia a série de eventos.
+6. Observe o gráfico temporal, o espectro e os indicadores de metrologia. Aguarde ciclos completos suficientes; o painel considera até os 20 mais recentes e a FFT precisa de uma janela de dados.
+7. Use *Sem ruído* para restabelecer as condições nominais, *Limpar* para reiniciar o registro e *CSV* ou *HTML* para exportar os resultados. Ao terminar, pressione *Parar LED* antes de desconectar.
+
+![Painel JSPlink v3 em operação, com perturbações temporais e de amplitude, espectro do envelope e indicadores do gerador. Captura de uma sessão de bancada; os dados se referem aos comandos, não à luz medida.](../figuras/jsplink/result/jsplink_res1.png){#fig-jsplink-painel width="100%"}
+
+Na @fig-jsplink-painel, os ajustes de 65 ms ON e 25 ms OFF correspondem a uma frequência nominal de 11,111 Hz, enquanto o painel registra média de frequência de 13,091 Hz e desvio-padrão de 3,210 Hz nos últimos 20 ciclos. A amplitude média é 68,59%, com desvio de 27,54 pontos percentuais. A frequência de pico da FFT, 15,278 Hz, não precisa coincidir com a frequência nominal ou média quando há perturbações e janela de observação finita. Esses valores são de uma captura específica, não resultados esperados universais.
+
+## Experimento 1 — frequência, amplitude e ciclo de trabalho
+
+Comece com ruídos zerados e PWM de 30%. Utilize as configurações a seguir; para frequências rápidas, use apenas a simulação nesta atividade.
+
+| ON (ms) | OFF (ms) | Frequência nominal (Hz) | Fração ON (%) |
+|--:|--:|--:|--:|
+| 1000 | 1000 | 0,5 | 50 |
+| 500 | 500 | 1 | 50 |
+| 250 | 750 | 1 | 25 |
+| 100 | 100 | 5 | 50 |
+| 25 | 25 | 20 | 50 |
+| 5 | 5 | 100 | 50 |
+
+Compare as duas configurações de 1 Hz. A frequência é a mesma, mas a duração ON e a média ao longo do ciclo são distintas. Depois, mantenha 500 ms ON e 500 ms OFF e varie o PWM de 10% a 50%, observando o LED externo. O LED interno deve indicar somente os estados ON/OFF.
+
+## Experimento 2 — flutuação e repetibilidade
+
+Fixe 500 ms ON, 500 ms OFF e PWM de 50%. Execute os quatro ensaios separadamente; aguarde pelo menos 20 ciclos completos para cada configuração, exporte o CSV e anote os indicadores. Os resultados devem ser obtidos pelo aprendiz, não preenchidos antecipadamente.
+
+| Ensaio | Ruído temporal (±%) | Ruído de amplitude (± p.p.) | $\overline f$ (Hz) | $s_f$ (Hz) | $\overline D$ (%) | $s_D$ (p.p.) |
+|:--|--:|--:|--:|--:|--:|--:|
+| A — referência | 0 | 0 | | | | |
+| B — temporal | 30 | 0 | | | | |
+| C — amplitude | 0 | 30 | | | | |
+| D — combinado | 30 | 30 | | | | |
+
+Discuta por que o desvio de frequência aumenta principalmente no ensaio B e o desvio de amplitude no C. Os desvios podem não ser exatamente nulos em A, devido à temporização e à representação digital. Ao calcular frequências individuais como $1/T_i$, a média dessas frequências não precisa ser igual ao inverso do período médio. A limitação do PWM entre 0 e 100% também pode modificar a média das amplitudes perto dos extremos.
+
+## Experimento 3 — Fourier e condicionamento
+
+Com ruídos zerados e frequência de 1 Hz, compare o espectro para 500/500 ms e 250/750 ms. Identifique o pico fundamental e a presença ou redução dos harmônicos pares. Depois, introduza ruído temporal e de amplitude: observe a dispersão espectral e a redução da regularidade do sinal.
+
+Ative *Filtro visual (5 ciclos)*. A curva de amplitude passa a apresentar a média móvel dos cinco últimos estados ON (ou menos, no início do registro). O envelope ON/OFF continua preservado. Compare o aspecto temporal antes e depois do filtro: o LED físico, as estatísticas e a FFT permanecem baseados nos comandos originais. O recurso não é um filtro elétrico nem reduz o ruído efetivamente aplicado ao LED.
+:::
+
+::: {.callout-tip}
+# SUGESTÃO
+
+1. *Periodicidade:* mantenha a frequência fixa e altere a razão ON/OFF. Explique o efeito sobre o espectro.
+2. *Repetibilidade:* repita o ensaio B com os mesmos parâmetros e compare as estatísticas.
+3. *Resolução:* identifique a diferença entre o incremento disponível no painel (1 p.p. de PWM) e o código digital de 8 bits.
+4. *Limite de observação:* compare a representação temporal de piscadas lentas e rápidas no modo simulado. Por que os instrumentos podem revelar fenômenos não distinguidos pelo olho?
+5. *Integração:* proponha uma montagem com LDR (JSLDR) ou BH1750 (JSLume) para investigar a resposta óptica média. Considere a resposta temporal do sensor antes de pretender resolver a portadora.
+:::
+
+::: {.callout-note}
+# APROFUNDANDO…
+
+## Metrologia: a ciência das medições
+
+A **metrologia** é a ciência das medições e de suas aplicações, conforme o Vocabulário Internacional de Metrologia (VIM). Seus fundamentos abrangem a definição do mensurando (a grandeza que se pretende medir), a escolha dos procedimentos e instrumentos, a calibração, a rastreabilidade metrológica e a avaliação da incerteza. Uma medição não se resume à indicação numérica de um instrumento: sua interpretação depende das condições experimentais, da unidade empregada, das referências utilizadas e da qualidade da informação produzida. A sensibilidade, a resolução, a faixa de medição, a estabilidade e a precisão são características que ajudam a compreender o desempenho dos sistemas de medição.
+
+A análise estatística permite investigar a dispersão de resultados obtidos em condições especificadas. A média (@eq-jsplink-media), o desvio-padrão amostral (@eq-jsplink-desvio) e o coeficiente de variação (@eq-jsplink-cv) descrevem aspectos complementares dessa dispersão. Para $n$ observações independentes, obtidas sob condições estáveis e representativas de uma mesma grandeza, a incerteza padrão da média por avaliação do tipo A pode ser estimada pela @eq-jsplink-tipoa. Essa contribuição não representa necessariamente toda a incerteza de medição, que pode incluir efeitos da resolução, da calibração, das condições ambientais e de outras fontes. Uma pequena dispersão também não garante exatidão, pois os resultados podem apresentar um desvio sistemático em relação a uma referência.
+
+$$
+u_A(\overline{x})=\frac{s_x}{\sqrt{n}}.
+$${#eq-jsplink-tipoa}
+
+No JSPlink, a introdução deliberada de flutuações temporais e de amplitude permite investigar a repetibilidade dos comandos do gerador: o aprendiz pode aumentar a dispersão mantendo aproximadamente constante o valor nominal de excitação, desde que não haja efeitos significativos de saturação ou limitação. O multímetro e o osciloscópio complementam essa investigação ao fornecer indicações independentes da tensão e da temporização elétrica. A comparação entre os valores programados e essas indicações constitui uma oportunidade de discutir erros de indicação, sensibilidade e limites instrumentais. Sem um sensor óptico caracterizado, entretanto, as estatísticas dos comandos PWM não permitem determinar a exatidão ou a incerteza da intensidade luminosa emitida pelo LED.
+
+## Processamento digital de sinais (DSP)
+
+O **processamento digital de sinais** (*Digital Signal Processing*, DSP) compreende métodos matemáticos e computacionais empregados para representar, modificar e extrair informações de sinais digitais. Em uma cadeia convencional de instrumentação, um fenômeno físico pode ser convertido por um transdutor em um sinal elétrico, posteriormente amostrado e quantizado por um conversor analógico-digital. Para amostragem uniforme, os instantes de aquisição são descritos pela @eq-jsplink-amostragem, em que $T_s$ é o intervalo de amostragem e $f_s$ a frequência de amostragem. Para um sinal limitado em banda, a reconstrução ideal exige uma taxa superior ao dobro da maior frequência presente, conforme o critério de Nyquist. No JSPlink, diferentemente dessa cadeia convencional, a sequência digital do envelope é reconstruída a partir dos eventos de acionamento registrados pelo Arduino, sem aquisição direta da forma de onda elétrica ou óptica.
+
+$$
+x[n]=x(nT_s),\qquad f_s=\frac{1}{T_s},\qquad f_s>2f_{\max}.
+$${#eq-jsplink-amostragem}
+
+Uma das ferramentas fundamentais do DSP é a transformada discreta de Fourier (DFT), que representa uma sequência de $N$ amostras por componentes complexas associadas a diferentes frequências. A @eq-jsplink-dft define essa transformação, na qual $k$ é o índice da componente espectral e $j$ é a unidade imaginária ($j^2=-1$). A transformada rápida de Fourier (FFT) é um algoritmo eficiente para calcular a DFT. No JSPlink, sua aplicação ao envelope reconstruído, após remoção da média e janelamento, permite investigar a frequência fundamental, os harmônicos e a distribuição espectral decorrente das flutuações. A frequência correspondente ao índice $k$ é $k f_s/N$; a interpretação dos resultados depende da duração da observação e da taxa de amostragem adotada.
+
+$$
+X[k]=\sum_{n=0}^{N-1}x[n]\,e^{-j2\pi kn/N},\qquad k=0,1,\ldots,N-1.
+$${#eq-jsplink-dft}
+
+Outra aplicação importante do DSP é o condicionamento digital, que pode reduzir flutuações indesejadas ou evidenciar características relevantes do sinal. A média móvel, descrita adiante na @eq-jsplink-filtro, é um exemplo de filtro que suaviza variações rápidas, embora também possa atenuar mudanças reais e introduzir atraso na resposta. No JSPlink, esse procedimento atua exclusivamente na representação visual das amplitudes de ciclos sucessivos, sem modificar os comandos enviados ao LED, as estatísticas originais ou o espectro calculado. A comparação entre os domínios do tempo e da frequência e entre a visualização original e a suavizada permite compreender que o processamento modifica a representação da informação, mas não substitui a qualidade da aquisição nem recupera automaticamente informações físicas que não foram medidas.
+
+## Análise de Fourier
+
+Um sinal retangular ideal, de amplitude $A$ e fração ON $d_b$, pode ser representado por uma componente contínua e componentes periódicas de frequências múltiplas de $f_0$. O valor médio e a amplitude de pico do harmônico de ordem $k$ são:
+
+$$
+A_0=A d_b,\qquad A_k=\frac{2A}{k\pi}\left|\sin(k\pi d_b)\right|,\quad k=1,2,3,\ldots
+$${#eq-jsplink-fourier}
+
+Para $d_b=0,5$, os harmônicos pares se anulam no modelo ideal. Para $d_b=0,25$, por exemplo, o segundo harmônico não se anula. No JSPlink, $A$ é o percentual PWM durante ON e não a amplitude instantânea de tensão da portadora.
+
+O painel emprega uma transformada rápida de Fourier (FFT) de 4096 pontos. A sequência uniformemente espaçada é reconstruída dos eventos temporais do Arduino, com remoção da média e aplicação de janela Hann. A janela de observação é adaptada à frequência nominal, entre os limites implementados no script; a separação entre frequências discretas é $\Delta f=1/T_{\mathrm{obs}}$, sendo $T_{\mathrm{obs}}$ a duração dessa janela. A frequência de Nyquist é $f_s/2$, com $f_s$ a taxa de amostragem da reconstrução. A resolução do espectro depende da janela, da duração e da natureza do sinal; interpolar os eventos não cria novas medições físicas.
+
+O espectro representa o **envelope PWM**, sem a componente contínua, e não os pulsos reais de aproximadamente 490 Hz. O terceiro gráfico apresenta a reconstrução ideal da portadora para o último comando ON. Na variante v3 incluída neste capítulo, a portadora fica recolhida por padrão; abra *Exibir portadora PWM — osciloscópio virtual* para visualizá-la. A captura da @fig-jsplink-painel corresponde à versão imediatamente anterior, com a portadora aberta. Perturbações temporais podem alargar picos e distribuir energia espectral; as de amplitude também alteram a distribuição de componentes. O pico mais alto não constitui, por si só, uma estimativa exata da frequência fundamental.
+
+## Média móvel
+
+A média móvel causal de $M$ ciclos é dada por:
+
+$$
+\widetilde D_i=\frac{1}{M}\sum_{j=0}^{M-1}D_{i-j}.
+$${#eq-jsplink-filtro}
+
+No painel, $M=5$ quando já existem cinco amplitudes ON. A suavização reduz flutuações rápidas entre ciclos, mas também torna mais lenta a representação de mudanças reais. Como os ciclos podem ter durações distintas, essa operação é uma média por eventos, não uma média de amostras equiespaçadas no tempo.
+
+## Propriedades metrológicas do gerador
+
+A metrologia distingue características de um sistema de medição das características de um gerador. O quadro a seguir interpreta os indicadores do JSPlink à luz do Vocabulário Internacional de Metrologia (VIM).
+
+| Propriedade | Interpretação no JSPlink |
+|:--|:--|
+| Precisão e repetibilidade | Dispersão das amplitudes e dos tempos registrados em condições fixas; não avaliação da precisão óptica. |
+| Sensibilidade | Inclinação nominal do modelo elétrico durante ON: $d\overline V/dD=V_H/100$, ou 50 mV/p.p. para 5 V. Não é sensibilidade de um sensor. |
+| Resolução | O comando de 8 bits possui 256 códigos (0–255), separados nominalmente por $100/255\approx0,392$ p.p. A interface usa incremento de 1 p.p. |
+| Resolução temporal | `micros()` apresenta granularidade nominal de 4 µs no Nano clássico a 16 MHz; a temporização efetiva deve ser investigada. |
+| Faixa nominal de ajuste | 0–100% PWM; tempos ON e OFF de 5–5000 ms; frequências nominais de 0,1–100 Hz. |
+| Limiar e zona morta | Não determinados opticamente. Exigem definição da resposta detectável e procedimento de observação ou medição. |
+| Exatidão e incerteza | Não determinadas somente pela telemetria; requerem referência, modelo de medição e avaliação das contribuições relevantes. |
+
+O desvio-padrão caracteriza dispersão, não a totalidade da incerteza de medição. Sob hipóteses de independência e estabilidade, $s/\sqrt{n}$ pode estimar a incerteza padrão da média por avaliação do tipo A. Essa expressão não deve ser aplicada indiscriminadamente a observações correlacionadas, transientes ou amostras de estados ON e OFF misturados.
+
+## Instrumentação científica: cadeia de informação
+
+O JSPlink reúne geração de estímulo, conversão eletro-óptica e registro digital de eventos. A @fig-jsplink-fluxo distingue o ramo físico do ramo de informação: o Arduino aciona o LED e registra os instantes e códigos de saída; o JSPlotly transforma esses eventos em gráficos e estatísticas. Não existe sensor fechando a cadeia de medição óptica.
+
+![Cadeia de geração e informação do JSPlink. A telemetria do Arduino alimenta o painel, enquanto a emissão luminosa permanece sem medição independente.](../figuras/jsplink/circuito/jsplink_fluxo.png){#fig-jsplink-fluxo width="100%"}
+
+O protótipo é, assim, uma plataforma didática de instrumentação científica: fundamenta-se em fenômenos físicos conhecidos, parâmetros quantitativos, procedimentos reprodutíveis e análise de dados. Seu caráter de gerador permite investigar os conceitos que, nos capítulos anteriores, foram aplicados a instrumentos de medição. Para determinar uma grandeza física independentemente do comando, deve-se definir o mensurando e utilizar um instrumento apropriado. Por exemplo, o osciloscópio mede a tensão elétrica em função do tempo, enquanto um sensor óptico pode medir uma grandeza associada à luz emitida, se adequadamente caracterizado.
+:::
+
+::: {.callout-tip title="Uso de multímetro"}
+
+Com o circuito da @fig-jsplink-circ, é possível investigar experimentalmente a relação entre o PWM e a tensão média. Use a função **V DC** (tensão contínua), ponta preta em COM e GND, ponta vermelha na entrada V e em D9. A conexão é em paralelo, e o resistor do LED permanece instalado. Não use a entrada A/mA para medir tensão.
+
+1. Configure o PWM em 100% e os ruídos em zero. Use ON de 5000 ms e OFF de 500 ms. Durante um intervalo ON, registre a tensão alta $V_H$; durante OFF, observe o retorno ao nível baixo. Se o multímetro não estabilizar em cinco segundos, registre essa limitação.
+2. Mantendo os tempos, repita para 25%, 50% e 75% de PWM. Registre leituras durante ON, depois compare com @eq-jsplink-vpwm. O multímetro deve ser capaz de indicar a componente média do sinal PWM na escala DC; sua resposta pode depender da taxa de atualização e do método de medida.
+3. Se as leituras forem estáveis, estime a inclinação entre dois pontos de excitação $D_1$ e $D_2$:
+
+$$
+S_{\mathrm{exp}}=\frac{\overline V_2-\overline V_1}{D_2-D_1}.
+$${#eq-jsplink-sens}
+
+Compare em V/p.p. com $V_H/100$. Isso caracteriza a relação comando–tensão nas condições do ensaio, não constitui calibração óptica.
+
+| PWM (%) | $\overline V_{\mathrm{ON}}$ nominal para 5 V | Tensão medida (V) |
+|--:|--:|--:|
+| 25 | 1,25 | |
+| 50 | 2,50 | |
+| 75 | 3,75 | |
+| 100 | 5,00 | |
+
+**OBS:** valores teóricos, não medições realizadas. A leitura durante o ciclo completo pode diferir substancialmente da leitura durante ON. Um multímetro não necessariamente resolve a forma dos pulsos individuais.
+:::
+
+::: {.callout-tip title="Uso de osciloscópio"}
+
+O osciloscópio DSO-152, ou equivalente, complementa o painel com uma observação independente da tensão no pino D9. Utilize somente a montagem USB de baixa tensão descrita no capítulo. Conecte a referência da sonda ao GND do Nano e a ponta ao D9; verifique a configuração de atenuação da sonda e os limites de entrada do instrumento. Em osciloscópios aterrados, confirme a referência comum antes de ligar a garra; não a conecte a D9 ou a outro nó ativo.
+
+### Ensaio A — envelope de piscada
+
+Ajuste ON e OFF em 500 ms, PWM em 100% e ruídos zerados. Configure acoplamento DC, escala vertical inicial de 2 V/div e base de tempo de aproximadamente 200 ms/div, conforme os recursos do instrumento. Utilize disparo por borda de subida, próximo a 2,5 V. Meça a duração dos níveis alto e baixo e calcule $f_0$ pela @eq-jsplink-blink. Compare com o gráfico temporal e a telemetria.
+
+### Ensaio B — portadora PWM
+
+Ajuste ON em 5000 ms, OFF em 500 ms e PWM em 50%. Durante ON, reduza a base de tempo para aproximadamente 0,5 ms/div, mantendo o acoplamento DC. Observe o trem de pulsos, determine o período $T_p$ e a duração alta $t_H$. Estime:
+
+$$
+f_p=\frac{1}{T_p},\qquad D_{\mathrm{exp}}=100\frac{t_H}{T_p}.
+$${#eq-jsplink-portadora}
+
+Para uma portadora nominal de 490 Hz, espera-se $T_p\approx2,04$ ms. Em 50%, $t_H$ fica próximo de 1,02 ms. Repita com 25% e 75%, observando que a duração alta muda enquanto a frequência portadora permanece aproximadamente constante. Compare o oscilograma real com a representação ideal da portadora no JSPlink. Não interprete a FFT do envelope como espectro do oscilograma elétrico completo.
+
+| Grandeza | Referência nominal | Medida no osciloscópio |
+|:--|:--|:--|
+| Período de piscada (ensaio A) | 1 s | |
+| Frequência de piscada | 1 Hz | |
+| Período da portadora (ensaio B) | 2,04 ms | |
+| Frequência da portadora | 490 Hz | |
+| Ciclo de trabalho da portadora | 50% | |
+
+As escalas propostas são pontos de partida, não resultados obtidos no DSO-152. Ajuste-as conforme o instrumento e registre suas limitações. Se houver função de medidas automáticas, compare-a com a estimativa manual pela grade ou cursores.
+:::
+
+::: {.callout-warning}
+**Segurança experimental:** não olhe diretamente para o LED, não utilize LEDs de alta potência nesta montagem e não exponha pessoas fotossensíveis a cintilação. Explore frequências rápidas no modo simulado. Desenergize o circuito antes de alterar conexões. Use apenas as tensões baixas previstas, confira as referências elétricas dos instrumentos e nunca conecte a garra de terra do osciloscópio a um nó ativo.
+:::
+
+## Encerrando o ArdBook
+
+Começamos fazendo um LED piscar. Ao final, o mesmo componente permite investigar a geração de sinais, a representação digital, a dispersão estatística, a análise espectral e os limites da observação. A passagem de um comando programado para uma afirmação quantitativa sobre um fenômeno físico exige uma cadeia de informação claramente definida, procedimentos experimentais e avaliação da qualidade dos resultados. É nessa passagem que a prototipagem se aproxima da instrumentação científica.
+
+## Referências
+
+- Arduino. [Arduino Nano — documentação e pinagem](https://docs.arduino.cc/hardware/nano/).
+- Arduino. [Use PWM output with Arduino](https://support.arduino.cc/hc/en-us/articles/9350537961500-Use-PWM-output-with-Arduino).
+- Arduino. [analogWrite() — referência](https://docs.arduino.cc/language-reference/en/functions/analog-io/analogWrite/).
+- Arduino. [micros() — referência](https://docs.arduino.cc/language-reference/en/functions/time/micros/).
+- JCGM. *International vocabulary of metrology — Basic and general concepts and associated terms (VIM)*, 3ª ed., JCGM 200:2012. [DOI](https://doi.org/10.59161/JCGM200-2012); [versão anotada](https://jcgm.bipm.org/vim/en/index.html).
+- Smith, S. W. *The Scientist and Engineer's Guide to Digital Signal Processing*. [Texto eletrônico](https://www.dspguide.com/).
